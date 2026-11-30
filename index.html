@@ -1665,7 +1665,7 @@ const CONFIG = {
 };
 
 // Versión visible al pie de la pantalla de inicio (sirve para confirmar que el teléfono tiene la última)
-const VERSION_APP = 'v60 · 30-11-2026';
+const VERSION_APP = 'v61 · 30-11-2026';
 const NIVELES = ['SNV', 'Producción', 'Acarreo', 'Hundimiento', 'UCL'];
 const NIVEL_ETQ = { SNV: 'SNV · Sub nivel ventilación', UCL: 'UCL' };
 const EMPRESA = 'GEOVITA';
@@ -4901,33 +4901,41 @@ function construirUni(m, cx = {}) {
   let y = 32;
   const cajaAR = otra ? 160 : 240;
   // Alimentación aguas arriba (con la composición de circuitos del tablero de origen, si se indicó)
-  const CO = circuitosOrigen(m), dy0 = CO.n > 1 ? 26 : 0;
+  const CO = circuitosOrigen(m), dy0 = CO.n > 1 ? 31 : 0;
   const oD = a.dif || {}, oT = a.trafo || {}, oC = a.trafoCtl || {};
   const hD = siUni(oD.tiene) ? 12 : 0, hT = siUni(oT.tiene) ? 21 : 0, hC = siUni(oC.tiene) ? 25 : 0, ex = hD + hT + hC, dy = dy0 + ex;
   L.rect(20, y, cajaAR - 20, 40 + dy, { dash: 1, w: 0.3 });
   L.texto(23, y + 4.6, 'ALIMENTACIÓN AGUAS ARRIBA' + (CO.n > 1 ? ` · TABLERO DE ORIGEN CON ${CO.n} CIRCUITOS` : ''), { pt: 5.8, b: 1, c: UC.GR });
   L.texto(23, y + 9.4, recortar(origenUni(m), Math.max(40, X - 46 - 23), 8.2, true), { pt: 8.2, b: 1 });
   // PB-1: dispositivo que se bloquea, con el mismo detalle que el interruptor general (PB-2)
-  L.linea(X, y + 11.5, X, y + 15, { w: 0.4 });
-  const ym1 = simInterruptor(L, X, y + 15);
-  lineasInfo(L, X + 6, y + 18.5, [[(a.equipo || 'Dispositivo sin identificar'), 1], [[a.tipoProt, a.polos ? a.polos + ' polos' : ''].filter(Boolean).join(' · ')], [marcaModelo(a)], [ajustes(a)], [a.accesorios || '']], cajaAR - X - 9);
-  simBloqueo(L, 'PB-1', X - 40, ym1, X - 4.6);
+  // Con un solo circuito, PB-1 es el interruptor de salida del origen. Con varios, la barra va arriba y el interruptor
+  // del circuito que alimenta a este tablero (PB-1) cuelga de ella, igual que los demás circuitos.
+  const infoPB1 = [[(a.equipo || 'Dispositivo sin identificar'), 1], [[a.tipoProt, a.polos ? a.polos + ' polos' : ''].filter(Boolean).join(' · ')], [marcaModelo(a)], [ajustes(a)], [a.accesorios || '']];
+  if (CO.n <= 1) {
+    L.linea(X, y + 11.5, X, y + 15, { w: 0.4 });
+    const ym1 = simInterruptor(L, X, y + 15);
+    lineasInfo(L, X + 6, y + 18.5, infoPB1, cajaAR - X - 9);
+    simBloqueo(L, 'PB-1', X - 40, ym1, X - 4.6);
+  }
   if (CO.n > 1) {
     // barra del tablero de origen bajo el PB-1 y sus circuitos; el que alimenta este tablero sigue hacia abajo, destacado
-    const p = CO.pos, izq = p, der = CO.n - 1 - p, yb0 = y + 35;
+    const p = CO.pos, izq = p, der = CO.n - 1 - p, yb0 = y + 17;
     let sp = Math.min(28, izq ? (X - 30) / izq : 99, der ? (cajaAR - 8 - X) / der : 99); sp = Math.max(2.4, sp);
     const xs = CO.lista.map((c, k) => X + (k - p) * sp);
-    L.linea(X, y + 31, X, yb0, { w: 0.4 });
+    L.linea(X, y + 11.5, X, yb0, { w: 0.4 });
     L.linea(Math.min(...xs) - 2.5, yb0, Math.max(...xs) + 2.5, yb0, { w: 0.9 });
     L.texto(Math.min(...xs) - 3.5, yb0 + 0.9, recortar('Barra ' + (a.barraTension || a.tension || ''), 30, 4.4), { pt: 4.4, c: UC.GR, al: 'right' });
     CO.lista.forEach((c, k) => {
       const xi = xs[k], esta = k === p, col = esta ? UC.N : UC.GR;
-      L.linea(xi, yb0, xi, yb0 + 1.2, { w: esta ? 0.4 : 0.25, c: col }); simInterruptor(L, xi, yb0 + 1.2, esta ? 0.42 : 0.36);
-      if (c.dif) { const q = esta ? 1.7 : 1.4; L.rect(xi + 1.2, yb0 + 2.8, q, q, { w: 0.18, c: '#0077A8' }); L.linea(xi + 1.2, yb0 + 2.8 + q, xi + 1.2 + q, yb0 + 2.8, { w: 0.14, c: '#0077A8' }); }
+      if (!esta) L.linea(xi, yb0, xi, yb0 + 1.2, { w: 0.25, c: col }), simInterruptor(L, xi, yb0 + 1.2, 0.36);
+      if (c.dif && !esta) { const q = esta ? 1.7 : 1.4; L.rect(xi + 1.2, yb0 + 2.8, q, q, { w: 0.18, c: '#0077A8' }); L.linea(xi + 1.2, yb0 + 2.8 + q, xi + 1.2 + q, yb0 + 2.8, { w: 0.14, c: '#0077A8' }); }
       if (c.reserva && !esta) L.linea(xi - 1, yb0 + 7, xi + 1, yb0 + 7, { w: 0.25, c: UC.GR });
-      if (esta) { envolver((c.id || 'Circuito ' + (k + 1)) + ' (circuito ' + (k + 1) + ' de ' + CO.n + ') alimenta este tablero' + (c.in ? ' · ' + c.in : '') + (c.dif ? ' · ' + difLargo(c) : ''), cajaAR - xi - 8, 5.4, true, 2)
-          .forEach((l, j) => L.texto(xi + 2, yb0 + 24.5 + j * 2.6, l, { pt: 5.4, b: 1 }));
-        L.texto(xi, yb0 + 10.2, String(k + 1), { pt: 3.8, b: 1, al: 'center' }); return; }
+      if (esta) {   // el circuito que alimenta este tablero: su interruptor es el PB-1, bajo la zona de etiquetas de los demás
+        const yPB = yb0 + 28; L.linea(xi, yb0 + 1.2, xi, yPB, { w: 0.4 }); L.circ(xi, yb0, 0.6, { w: 0.3, fill: UC.N });
+        L.texto(xi - 1.6, yb0 + 4.6, String(k + 1), { pt: 3.8, b: 1, al: 'right' });
+        const ymP = simInterruptor(L, xi, yPB);
+        lineasInfo(L, xi + 6, yPB + 3.2, [[((c.id || 'Circuito ' + (k + 1)) + ' · circuito ' + (k + 1) + ' de ' + CO.n + ' · alimenta este tablero'), 1]].concat(infoPB1.slice(0)), cajaAR - xi - 9);
+        simBloqueo(L, 'PB-1', xi - 40, ymP, xi - 4.6); return; }
       // identificación, a qué alimenta (hasta 3 líneas) y corriente, ajustados al ancho disponible
       const w = Math.max(2, sp - 1), pt = sp >= 14 ? 4.4 : sp >= 8 ? 3.8 : 3.4;
       if (sp >= 5) {
@@ -4938,11 +4946,11 @@ function construirUni(m, cx = {}) {
         if (c.dif) L.texto(xi, yy, recortar(difCorto(c), w, pt - 0.3, true), { pt: pt - 0.3, b: 1, al: 'center', c: '#0077A8' });
       } else if (k % 2 === 0 || k === CO.n - 1) L.texto(xi, yb0 + 10.2, String(k + 1), { pt: 3.4, al: 'center', c: UC.GR });
     });
-    L.linea(X, yb0 + 7.9, X, y + 60 + dy, { w: 0.4 });
+    L.linea(X, yb0 + 28 + 16, X, y + 60 + dy, { w: 0.4 });
   } else { L.linea(X, y + 31, X, y + 60 + dy, { w: 0.4 }); const c0 = CO.lista[0]; if (c0 && c0.dif) { L.rect(X + 1.6, y + 33.5, 2.2, 2.2, { w: 0.2, c: '#0077A8' }); L.linea(X + 1.6, y + 35.7, X + 3.8, y + 33.5, { w: 0.16, c: '#0077A8' }); L.texto(X + 5, y + 35.4, recortar(difLargo(c0), cajaAR - X - 9, 5.2, true), { pt: 5.2, b: 1, c: '#0077A8' }); } }
   // Diferencial y transformadores del tablero de ORIGEN (bajo su barra / circuito, sobre la línea que baja hacia este tablero)
   if (ex) {
-    let yo = y + 38 + dy0; const anch = cajaAR - X - 9, y0o = yo;
+    let yo = y + 40 + dy0; const anch = cajaAR - X - 9, y0o = yo;
     if (hD) {
       L.circ(X, yo + 6, 1.7, { w: 0.35, c: '#0077A8' }); L.circ(X - 13, yo + 6, 3.4, { w: 0.35, c: '#0077A8' });
       L.linea(X - 9.6, yo + 6, X - 1.7, yo + 6, { w: 0.3, c: '#0077A8' });
