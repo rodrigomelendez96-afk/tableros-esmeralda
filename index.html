@@ -291,6 +291,14 @@
   .ue-sal-h { display: flex; justify-content: space-between; align-items: center; }
   .ue-sal-h button { min-height: 36px; padding: 4px 12px; margin-left: 6px; }
   #ue-prev .ue-svg { width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; }
+  /* Pantalla completa de planos y diagramas */
+  .pc-on { position: fixed !important; inset: 0; z-index: 9000; background: var(--fondo); margin: 0 !important; width: auto !important; max-width: none !important; display: flex !important; flex-direction: column;
+    padding: calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)); overflow: hidden; }
+  .pc-on .pe-barra { display: flex; overflow-x: auto; flex: 0 0 auto; } .pc-on .pe-barra button { flex: 0 0 66px; }
+  .pc-on .pe-lienzo { height: auto !important; min-height: 0; flex: 1 1 auto; } .pc-on > .muted { display: none; }
+  .pc-salir { position: absolute; bottom: calc(14px + env(safe-area-inset-bottom)); right: 14px; z-index: 30; box-shadow: 0 2px 10px rgba(0,0,0,.35); min-height: 44px; padding: 6px 12px; font-weight: 700; background: var(--tinta); color: #fff; border: 0; border-radius: 10px; }
+  body.pc-activa { overflow: hidden; }
+  .ue-sal-pos { border-color: var(--rojo) !important; box-shadow: inset 0 0 0 1px var(--rojo); }
   .ue-lienzo { cursor: grab; } .ue-lienzo.arrastra { cursor: grabbing; }
   .ue-lienzo.sin-zonas .ue-zona { fill: transparent; stroke: none; }
   .ue-origen select, .ue-origen input[type=search] { width: 100%; } .ue-origen-ok, .ue-origen-no { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; font-size: 13px; line-height: 1.35; }
@@ -371,9 +379,6 @@
   .val-av { color: var(--aviso); margin: 6px 0; } .val-ok { color: var(--ok); font-weight: 700; }
   .pbbox { border: 2px solid #C8102E; border-radius: 10px; padding: 10px 12px; background: #FFF7F8; margin-top: 10px; font-size: 14px; }
   .pbbox .pbt { color: #C8102E; } .pbbox ol { margin: 6px 0 8px; padding-left: 22px; } .pbbox li { margin-bottom: 4px; } .pbbox p { margin: 4px 0; }
-  .ref-canvas { width: 100%; height: auto; border: 1px solid var(--borde); border-radius: 8px; margin-top: 10px; background: #fff; }
-  .chip-ref { min-height: 38px; padding: 6px 12px; font-size: 13px; border-radius: 999px; }
-  .chip-ref.on { background: var(--tinta); color: #fff; border-color: var(--tinta); }
   ul.lista li.plano { flex-wrap: nowrap; }
   ul.lista li.plano.con-adm { flex-wrap: wrap; }
   .pe-pbdet { margin: 8px 0 0; border: 1px solid var(--borde, #DADDE1); border-radius: 10px; padding: 4px 10px 8px; } .pe-pbdet summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
@@ -702,6 +707,7 @@
         <button type="button" data-uev="p0" class="on"><span>🗎</span><small>Hoja 1</small></button>
         <button type="button" data-uev="p1" hidden><span>🗐</span><small>Hoja 2</small></button>
         <button type="button" data-uev="zonas" class="toggle on"><span>▦</span><small>Componentes</small></button>
+        <button type="button" data-uev="full"><span>⛶</span><small>Pantalla completa</small></button>
         <button type="button" data-uev="pdf"><span>📄</span><small>Vista PDF</small></button>
         <button type="button" data-uev="dibujo" class="uev-dib"><span>✏️</span><small>Dibujo libre / bloqueos</small></button>
       </div>
@@ -1613,6 +1619,7 @@
     <button type="button" id="vis-menos" aria-label="Alejar">−</button>
     <button type="button" id="vis-ajustar" aria-label="Ajustar al ancho" style="font-size:13px;min-width:56px">100%</button>
     <button type="button" id="vis-mas" aria-label="Acercar">+</button>
+    <button type="button" id="vis-full" aria-label="Pantalla completa" title="Pantalla completa">⛶</button>
     <button type="button" id="vis-desc" aria-label="Descargar">⤓</button>
   </div>
   <div id="vis-cuerpo"></div>
@@ -1654,7 +1661,7 @@ const CONFIG = {
 };
 
 // Versión visible al pie de la pantalla de inicio (sirve para confirmar que el teléfono tiene la última)
-const VERSION_APP = 'v53 · 30-11-2026';
+const VERSION_APP = 'v54 · 30-11-2026';
 const NIVELES = ['SNV', 'Producción', 'Acarreo', 'Hundimiento', 'UCL'];
 const NIVEL_ETQ = { SNV: 'SNV · Sub nivel ventilación', UCL: 'UCL' };
 const EMPRESA = 'GEOVITA';
@@ -3161,6 +3168,7 @@ window.addEventListener('popstate', () => {
     trasPop.push(() => {}); history.forward(); return;
   }
   if (!$('#camara').hidden) { CAM.fotos = []; cerrarCamara(true); return; }   // atrás cierra la cámara
+  if (PC.el) { cerrarPC(true); return; }                                       // atrás cierra la pantalla completa
   if (!$('#visor').hidden) { cerrarVisor(true); return; }                     // atrás cierra el documento
   const top = pila[pila.length - 1];
   if (!sinConfirmar && top && (top.v === 'form' || (top.v === 'unilineal' && uniArchivo) || (top.v === 'subir' && subArchivo))
@@ -5860,7 +5868,8 @@ function renderEditorPlano() {
     + `<button type="button" data-pe-acc="rehacer" title="Rehacer (Ctrl+Y)"${(PE.redo || []).length ? '' : ' disabled'}><span>↷</span><small>Rehacer</small></button>`
     + `<button type="button" class="toggle${PE.grid ? ' on' : ''}" data-pe-acc="grid" title="Ajustar a cuadrícula de 2,5 mm"><span>#</span><small>Cuadrícula</small></button>`
     + `<button type="button" data-pe-acc="zoom+" title="Acercar"><span>＋</span><small>Acercar</small></button><button type="button" data-pe-acc="zoom-" title="Alejar"><span>－</span><small>Alejar</small></button>`
-    + `<button type="button" data-pe-acc="ajustar" title="Ver todo"><span>⤢</span><small>Ver todo</small></button>`;
+    + `<button type="button" data-pe-acc="ajustar" title="Ver todo"><span>⤢</span><small>Ver todo</small></button>`
+    + `<button type="button" data-pe-acc="full" title="Pantalla completa"><span>⛶</span><small>Pantalla completa</small></button>`;
   $('#pe-ayuda').textContent = PE.bloqueado ? 'Revisión enviada a aprobación: solo lectura.' : (PE_AYUDA[PE.modo] || '');
   renderPanelPE(); renderListaPB(); dibujarPE();
 }
@@ -5982,6 +5991,32 @@ function borrarRefs(refs) {
   });
   PE.sel = []; renderEditorPlano();
 }
+// ===== Pantalla completa de planos y diagramas =====
+// Se usa un panel que cubre toda la pantalla (funciona en todos los teléfonos) y, si el navegador lo permite, también la pantalla completa
+// real. El gesto "atrás" y la tecla Esc la cierran.
+const PC = { el: null, nativa: false };
+function redibujarPC() {
+  setTimeout(() => { if (PE && !$('#v-plano-ed').hidden) { ajustarVistaPE(); dibujarPE(); } else if (UE && !$('#v-uni-ed').hidden) { UEV.vb = null; dibujarVistaUni(); } }, 120);
+}
+function abrirPC(el) {
+  if (!el || PC.el) return; PC.el = el; el.classList.add('pc-on'); document.body.classList.add('pc-activa');
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'pc-salir'; b.textContent = '✕ Salir de pantalla completa'; b.addEventListener('click', () => cerrarPC()); el.appendChild(b);
+  history.pushState(estHist(pila.length + 1, { pc: 1 }), '', location.href);
+  PC.nativa = false;
+  try { if (el.requestFullscreen) { const r = el.requestFullscreen({ navigationUI: 'hide' }); PC.nativa = true; if (r && r.then) r.then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }, () => { PC.nativa = false; }); } } catch (e) { PC.nativa = false; }
+  redibujarPC();
+}
+function cerrarPC(desdeHist) {
+  const el = PC.el; if (!el) return; PC.el = null;
+  el.classList.remove('pc-on'); document.body.classList.remove('pc-activa'); const b = el.querySelector('.pc-salir'); if (b) b.remove();
+  try { screen.orientation.unlock(); } catch (e) {}
+  if (PC.nativa && document.fullscreenElement) { try { document.exitFullscreen(); } catch (e) {} }
+  PC.nativa = false;
+  if (!desdeHist && history.state && history.state.pc) { trasPop.push(() => {}); history.back(); }
+  redibujarPC();
+}
+const alternarPC = (el) => (PC.el ? cerrarPC() : abrirPC(el));
+document.addEventListener('fullscreenchange', () => { if (PC.el && PC.nativa && !document.fullscreenElement) cerrarPC(); });
 // ---------- Interacción (mouse y pantalla táctil) ----------
 const PEP = { ptrs: new Map(), ini: null, mov: false, pinch: null };
 function puntoPapel(ev) {
@@ -6306,6 +6341,7 @@ document.addEventListener('click', (e) => {
   else if (acc === 'duplicar' && sel.length) duplicarSelPE();
   else if (acc === 'zoom+') zoomPE(1 / 1.4);
   else if (acc === 'zoom-') zoomPE(1.4);
+  else if (acc === 'full') alternarPC($('#pe-lienzo').closest('.pe-main'));
   else if (acc === 'ajustar') { ajustarVistaPE(); dibujarPE(); }
   else if (acc === 'cancelar') { PE.pend = []; PE.cursor = null; if (PE.modo === 'mover' || PE.modo === 'copiar') PE.modo = 'sel'; renderEditorPlano(); }
   else if (acc === 'finLinea') { const p = PE.pend.slice(); PE.pend = []; if (p.length >= 4) { cambioPE(m => m.add.push({ k: 'l', p, w: 0.3, dash: PE.dash ? 1 : 0 })); PE.sel = [{ k: 'add', i: PE.m.add.length - 1 }]; PE.modo = 'sel'; } renderEditorPlano(); }
@@ -6358,8 +6394,8 @@ function htmlEsqTipo() {
   const UE0 = UE; let h;
   UE = { m: PE.m.uni, sug: new Set(), t: {}, sinRef: true };
   try { h = htmlEditorUni(); } finally { UE = UE0; }
-  const i9 = h.indexOf('<details class="ue-sec" open><summary>9 ·'); if (i9 > 0) h = h.slice(0, i9);
-  return h.replace(/<div class="ancho ue-esq">[\s\S]*?<\/p><\/div>/, '').replace(/ id="(btn-ue-sal(?:2|N)?|dl-marcas|dl-calibres|dl-icu|dl-cables|ue-dl-pers)"/g, ' id="pe-$1"').replace(/ list="(dl-marcas|dl-calibres|dl-icu|dl-cables)"/g, ' list="pe-$1"');
+  const i9 = h.indexOf('<details class="ue-sec" open><summary>8 ·'); if (i9 > 0) h = h.slice(0, i9);
+  return h.replace(/<div class="ancho ue-esq-alim">[\s\S]*?<\/p><\/div>/, '').replace(/<div class="ue-f ancho ue-origen">[\s\S]*?<\/p><\/div>/, '').replace(/<div class="ancho ue-esq">[\s\S]*?<\/p><\/div>/, '').replace(/ id="(btn-ue-sal(?:2|N)?|dl-marcas|dl-calibres|dl-icu|dl-cables|ue-dl-pers)"/g, ' id="pe-$1"').replace(/ list="(dl-marcas|dl-calibres|dl-icu|dl-cables)"/g, ' list="pe-$1"');
 }
 function renderEsqPE() {
   if (!PE || !PE.m.uni) return;
@@ -7069,54 +7105,52 @@ function htmlCircOrigen(m) {
 const segU = (k, label, ops, req) => `<div class="ue-f ancho"><label>${esc(label)}${req ? ' *' : ''}</label><div class="seg" data-seg="${k}">${ops.map(([v, t]) =>
   `<button type="button" data-v="${v}" class="${String(getP(UE.m, k) || '') === v ? 'sel' : ''}">${esc(t)}</button>`).join('')}</div></div>`;
 const SINO = [['SI', 'Sí'], ['NO', 'No']];
-function htmlRefUni() {
-  const t = UE.t, m = UE.m, refs = refsDeTablero(t);
-  const hojaSel = m.ref && REF ? REF.hojas.find(h => h.id === m.ref.hoja) : null;
-  const fotos = [t.carpeta ? `<a href="${esc(t.carpeta)}" target="_blank" rel="noopener">📁 Carpeta de fotos del tablero</a>` : '',
-    t.uniLink ? `<a href="${esc(t.uniLink)}" target="_blank" rel="noopener">📎 Diagrama / foto cargada en terreno</a>` : '',
-    ...(t.uniExtra || []).map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">📷 Foto adicional ${i + 1}</a>`)].filter(Boolean);
-  const datosTerreno = [['Alimentación (terreno)', t.alim], ['Punto de bloqueo (terreno)', t.bloqueo], ['Calibre (terreno)', t.calibre], ['Observación', t.obsUni]].filter(x => x[1]);
-  return `<details class="ue-sec" open><summary>1 · Referencias: plano, fotos y datos de terreno</summary>
-    ${refs.length ? `<p class="muted">Este tablero aparece en ${refs.length} plano(s) de referencia:</p><div class="chips">${refs.map((r, i) =>
-      `<button type="button" class="chip-ref${m.ref && m.ref.hoja === r.hoja.id && m.ref.i === REF.tableros.indexOf(r.tab) ? ' on' : ''}" data-ref-i="${REF.tableros.indexOf(r.tab)}">${esc(r.hoja.plano)} · ${esc(r.tab.nombre)}</button>`).join('')}</div>`
-      : '<p class="muted">No se encontró este tablero en los planos de referencia por su número. Puedes buscar el plano manualmente.</p>'}
-    <div class="ue-f ancho"><label>Plano de referencia</label><select id="ue-ref-hoja"><option value="">— Ninguno —</option>${(REF ? REF.hojas : []).map(h =>
-      `<option value="${esc(h.id)}"${hojaSel && hojaSel.id === h.id ? ' selected' : ''}>${esc(h.nivel)} · ${esc(h.plano)} · ${esc(h.titulo)}</option>`).join('')}</select></div>
-    <div id="ue-ref-vista"></div>
-    ${fotos.length ? `<p style="margin:12px 0 0"><b>Fotos y archivos del tablero:</b><br>${fotos.join('<br>')}</p>` : '<p class="muted" style="margin:12px 0 0">El tablero aún no tiene fotos en el sistema.</p>'}
-    ${datosTerreno.length ? `<div class="aviso" style="margin:12px 0 0"><b>Datos registrados en terreno:</b><br>${datosTerreno.map(([k, v]) => `${esc(k)}: ${esc(v)}`).join('<br>')}</div>` : ''}
-  </details>`;
+// ===== Circuitos del tablero de origen: misma confección que las salidas del tablero =====
+// Cada circuito del origen se edita como una salida (protección, In, polos, diferencial, marca, modelo, cable, a quién alimenta). Se pueden agregar,
+// duplicar, subir y quitar; se marca cuál alimenta a ESTE tablero y se puede cargar el esquema estándar del tipo de tablero de origen.
+function normCircs(m) {
+  const a = m.alim = m.alim || {}, co = circuitosOrigen(m);
+  a.circs = co.lista.map((_, k) => Object.assign({}, (Array.isArray(a.circs) ? a.circs[k] : (a.circs || {})[k]) || {}));
+  a.circuitos = String(a.circs.length);
+  if (a.posicion && +a.posicion > a.circs.length) a.posicion = String(a.circs.length);
+  return a.circs;
 }
-function renderRefVista() {
-  const box = $('#ue-ref-vista'); if (!box) return;
-  const m = UE.m, h = m.ref && REF ? REF.hojas.find(x => x.id === m.ref.hoja) : null;
-  if (!h) { box.innerHTML = ''; return; }
-  const tab = m.ref.i != null ? REF.tableros[m.ref.i] : null;
-  box.innerHTML = `<canvas id="ue-ref-canvas" class="ref-canvas"></canvas>
-    <div class="acc-adm"><button type="button" class="btn-pdf" data-plano="${esc(h.id)}">🔍 Ver plano completo</button>
-    ${tab && tab.datos && Object.keys(tab.datos).length ? '<button type="button" id="btn-ue-usar-ref">⬇ Usar datos del plano</button>' : ''}</div>
-    ${tab ? `<p class="muted" style="margin:6px 0 0">Texto encontrado en el plano: ${esc((tab.textos || []).slice(0, 14).join(' · ') || '—')}</p>` : ''}
-    ${tab && (tab.tagRef || tab.ubicRef) ? `<p class="muted" style="margin:6px 0 0"><b>Referencia plano mina (no actualizada):</b> ${tab.tagRef ? 'TAG ' + esc(tab.tagRef) : 'sin TAG'}${tab.ubicRef ? ' · ' + esc(tab.ubicRef) : ''} · ${esc(tab.sectorRef || '')}</p>` : ''}`;
-  const img = new Image();
-  img.onload = () => {
-    const c = $('#ue-ref-canvas'); if (!c) return;
-    let sx = 0, sy = 0, sw = img.width, sh = img.height;
-    if (tab && tab.bbox) {   // acercamiento al tablero en el plano
-      const [bx, by, bw, bh] = tab.bbox, cxp = (bx + bw / 2) * img.width, cyp = (by + bh / 2) * img.height;
-      sw = Math.min(img.width, Math.max(bw * img.width * 3.2, img.width * 0.32)); sh = Math.min(img.height, sw * 0.62);
-      sx = Math.max(0, Math.min(img.width - sw, cxp - sw / 2)); sy = Math.max(0, Math.min(img.height - sh, cyp - sh / 2));
-    }
-    c.width = 1200; c.height = Math.round(1200 * sh / sw);
-    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-    g.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
-    if (tab && tab.bbox) {
-      const k = c.width / sw, [bx, by, bw, bh] = tab.bbox;
-      g.strokeStyle = '#C8102E'; g.lineWidth = 4; g.setLineDash([12, 6]);
-      g.strokeRect((bx * img.width - sx) * k - 6, (by * img.height - sy) * k - 6, bw * img.width * k + 12, bh * img.height * k + 12);
-    }
-  };
-  img.onerror = () => { box.insertAdjacentHTML('afterbegin', '<p class="muted">Imagen del plano no disponible sin señal.</p>'); };
-  img.src = h.img;
+function htmlCircOrigenCompleto(m) {
+  const arr = normCircs(m), pos = circuitosOrigen(m).pos, ids = tablerosActivos().filter(x => x.id !== m.id), a = m.alim;
+  const tOrig = a.tipo === 'tablero' && a.idTablero ? buscarCache(a.idTablero) : null, kOrig = tOrig ? clavePlantilla(tOrig) : '';
+  const card = (c, k) => { const b = `alim.circs.${k}`, es = k === pos; return `<div class="ue-sal${es ? ' ue-sal-pos' : ''}">
+      <div class="ue-sal-h"><b>Circuito ${k + 1}${es ? ' · ⚡ ALIMENTA ESTE TABLERO' : ''}</b><span>${es ? '' : `<button type="button" data-circ-pos="${k}" title="Este circuito alimenta a este tablero">⚡</button>`}<button type="button" data-sal-up="alim.circs:${k}" aria-label="Subir">↑</button><button type="button" data-sal-del="alim.circs:${k}" aria-label="Quitar">✕</button></span></div>
+      <div class="ue-g">${fUni(`${b}.id`, 'Identificación', { ph: 'Q-A' + (k + 1) })}${fUni(`${b}.carga`, 'Tipo de carga', { opciones: CARGAS.map(x => x[1]) })}${fUni(`${b}.tipo`, 'Protección', { opciones: ['MCB (miniatura)', 'MCCB (caja moldeada)', 'Diferencial (RCCB)', 'Guardamotor', 'Fusibles'] })}
+      ${fUni(`${b}.in`, 'Corriente (In)', { lista: 'dl-calibres', ph: '250 A' })}${fUni(`${b}.polos`, 'Polos', { opciones: ['1', '2', '3', '4'] })}
+      ${/MCB/.test(c.tipo || '') ? fUni(`${b}.curva`, 'Curva', { opciones: ['B', 'C', 'D'] }) : ''}${fUni(`${b}.dif`, 'Diferencial (sensibilidad)', { opciones: DIF_SENS })}${c.dif ? fUni(`${b}.difTipo`, 'Tipo de diferencial', { opciones: DIF_CLASES, req: 1 }) + fUni(`${b}.difDisp`, 'Dispositivo diferencial', { opciones: DIF_DISP }) : ''}
+      ${datalistsProt(b, c)}${fUni(`${b}.marca`, 'Marca', { lista: 'dl-marcas' })}${fUni(`${b}.modelo`, 'Modelo', { lista: 'dl-mod-' + b.replace(/\W/g, '-') })}
+      ${fUni(`${b}.cable`, 'Cable del circuito', { ph: '3x95+1x50 mm²', lista: 'dl-cables' })}${fUni(`${b}.kw`, 'Potencia de la carga', { ph: '15 kW' })}
+      ${es ? `<p class="muted ancho" style="margin:0">Alimenta a ESTE tablero. Su dispositivo de bloqueo (PB-1) se define arriba. <button type="button" data-circ-pb1="${k}">↥ Copiar estos datos al PB-1</button></p>`
+        : `${fUni(`${b}.destinoId`, 'Alimenta al tablero (GEO ELEC)', { opciones: ids.map(x => x.id), ancho: 1 })}${fUni(`${b}.destino`, 'Alimenta a (texto en el plano)', { ph: 'TDA N°12 · o RESERVA', ancho: 1, may: 1 })}`}</div></div>`; };
+  const tiposEsq = TIPOS.filter(x => PLANTILLAS[x.key]);
+  return `<div class="ancho ue-circ2"><h4 style="margin:12px 0 4px">Circuitos del tablero de origen (${arr.length})</h4>
+    <div class="ue-esq-f"><select id="ue-origen-plant"><option value="">— Esquema estándar del origen —</option>${tiposEsq.map(x => `<option value="${x.key}"${x.key === kOrig ? ' selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>
+      <button type="button" id="btn-ue-origen-esq">Cargar circuitos del esquema</button></div>
+    <p class="muted" style="margin:4px 0 6px">Cada circuito se confecciona igual que las salidas de un tablero. Marca con ⚡ el que alimenta a este tablero. Escribe RESERVA en "Alimenta a" si está libre. ${esc(DIF_AYUDA)}</p>
+    ${arr.length > 1 ? `<button type="button" data-dif-todos="1" style="margin:0 0 6px">⇉ Aplicar el diferencial del circuito ${pos + 1} (este tablero) a todos los circuitos</button>` : ''}
+    ${arr.map((c, k) => card(c, k)).join('')}
+    <div class="acc-adm" style="margin-top:6px"><button type="button" id="btn-ue-circ">＋ Agregar circuito</button><button type="button" id="btn-ue-circN">＋ Agregar varios iguales</button></div></div>`;
+}
+function quitarCirc(i) {
+  const a = UE.m.alim, arr = normCircs(UE.m), pos = circuitosOrigen(UE.m).pos; arr.splice(i, 1); if (!arr.length) arr.push({});
+  a.circuitos = String(arr.length); a.posicion = i === pos ? '' : String((i < pos ? pos - 1 : pos) + 1);
+}
+function subirCirc(i) {
+  if (i < 1) return; const a = UE.m.alim, arr = normCircs(UE.m), pos = circuitosOrigen(UE.m).pos; [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]];
+  if (pos === i) a.posicion = String(i); else if (pos === i - 1) a.posicion = String(i + 1);
+}
+function esquemaOrigen(key) {
+  const P = PLANTILLAS[key]; if (!P) return 0; const a = UE.m.alim, n0 = normCircs(UE.m).length;
+  const lista = P.m.salidas.map(x => ({ id: x.id, carga: x.carga, tipo: x.tipo, polos: x.polos, in: x.in, curva: x.curva || '', dif: x.dif || '', difTipo: x.difTipo || '', difDisp: x.difDisp || '', marca: x.marca || '', modelo: x.modelo || '', destino: x.desc || '', destinoId: '' }));
+  const pos = Math.max(0, lista.findIndex(x => x.carga === 'tablero'));
+  a.circs = lista; a.circuitos = String(lista.length); a.posicion = String(pos + 1);
+  lista.forEach((c, k) => ['id', 'carga', 'tipo', 'in', 'polos', 'dif', 'destino'].forEach(f => { if (c[f]) UE.sug.add(`alim.circs.${k}.${f}`); }));
+  return lista.length;
 }
 // ===== Origen de la alimentación: tablero o esquema ya cargado en el sistema =====
 // Al elegir un tablero con diagrama (emitido, borrador o por aprobar) se cargan sus datos: circuitos, protección que alimenta a este
@@ -7176,7 +7210,7 @@ function cargarDesdeOrigen(m, id, pisar) {
   if (lista.length && pisar) { a.circs = {}; }
   if (lista.length) {
     poner('alim.circuitos', String(Math.min(48, lista.length)));
-    lista.slice(0, 48).forEach((s, k) => { ['id', 'in', 'dif', 'difTipo', 'difDisp'].forEach(c => poner(`alim.circs.${k}.${c}`, s[c])); if (k !== i) poner(`alim.circs.${k}.destino`, s.desc || s.destino); });
+    lista.slice(0, 48).forEach((s, k) => { ['id', 'carga', 'tipo', 'in', 'polos', 'curva', 'dif', 'difTipo', 'difDisp', 'marca', 'modelo', 'cable', 'kw'].forEach(c => poner(`alim.circs.${k}.${c}`, s[c])); if (k !== i) { poner(`alim.circs.${k}.destino`, s.desc || s.destino); poner(`alim.circs.${k}.destinoId`, s.destinoId); } });
   }
   if (i >= 0) {
     const s = lista[i];
@@ -7240,41 +7274,41 @@ function htmlEditorUni() {
       ${fUni(`pbExtra.${i}.tipoBloqueo`, 'Tipo de bloqueo', { opciones: TIPOS_BLOQUEO, vacio: false, ancho: 1 })}
       ${fUni(`pbExtra.${i}.en`, 'Dibujar el triángulo PB en la salida (opcional)', { opciones: (m.salidas || []).concat(siUni((m.sec || {}).tiene) ? m.sec.salidas || [] : []).map(o => o.id).filter(Boolean), ancho: 1 })}</div></div>`).join('');
   const a = m.alim || {}, nombres = [...new Set(ls.get('personal', []).filter(p => p.estado === 'ACTIVO').map(p => p.nombre))];
-  return (UE.sinRef ? '' : htmlRefUni()) + `
+  return `
   <datalist id="ue-dl-pers">${nombres.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
   <datalist id="dl-marcas">${Object.keys(CATALOGO).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
   <datalist id="dl-calibres">${CALIBRES.map(n => `<option value="${n}">`).join('')}</datalist>
   <datalist id="dl-icu">${ICU.map(n => `<option value="${n}">`).join('')}</datalist>
-  <details class="ue-sec" open><summary>2 · Tablero</summary><div class="ue-g">
+  <details class="ue-sec" open><summary>1 · Tablero</summary><div class="ue-g">
     <div class="ancho ue-esq"><label>Esquema estándar del tipo de tablero</label><div class="ue-esq-f"><select id="ue-plantilla">${TIPOS.filter(x => PLANTILLAS[x.key]).map(x => `<option value="${x.key}"${(m.plantilla || clavePlantilla(UE.t)) === x.key ? ' selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>
       <button type="button" id="btn-ue-plantilla">Cargar esquema</button></div>
       <p class="muted" style="margin:4px 0 0">Carga las protecciones y salidas típicas del tipo. Lo precargado queda en <span class="sug-mues">amarillo</span> hasta que lo confirmes. Toca un componente del diagrama para ir a sus datos.</p></div>
     ${fUni('tablero.nombre', 'Nombre en el diagrama', { req: 1, ph: 'TDF N°94', may: 1 })}${fUni('tablero.tension', 'Tensión', { req: 1, opciones: TENSIONES })}
     <p class="muted ancho" style="margin:4px 0 0">${esc([m.tablero.tipo, m.tablero.nivel, m.tablero.ubic, m.tablero.tag ? 'TAG ' + m.tablero.tag : 'Sin TAG'].filter(Boolean).join(' · '))}</p></div></details>
-  <details class="ue-sec" open><summary>3 · Alimentación aguas arriba (PB-1)</summary><div class="ue-g">
+  <details class="ue-sec" open><summary>2 · Alimentación aguas arriba (PB-1)</summary><div class="ue-g">
     ${segU('alim.tipo', 'El tablero se alimenta desde', [['tablero', 'Otro tablero GEO ELEC'], ['externa', 'CCDD, S/E u otro']], 1)}
     ${htmlEsquemaAlim(m)}
     ${htmlOrigenUni(m)}
     ${fUni('alim.nombre', 'Nombre del origen', { req: 1, ph: 'CCDD N°3 CALLE 33 ACCESO 6', may: 1, ancho: 1 })}
     ${fUni('alim.equipo', 'Dispositivo que se bloquea (PB-1)', { req: 1, ph: 'Q-A0 Interruptor general CCDD N°3', ancho: 1 })}
     ${fUni('alim.tension', 'Tensión de origen', { opciones: TENSIONES })}
-    ${fUni('alim.circuitos', 'Cantidad de circuitos del tablero de origen', { opciones: Array.from({ length: 48 }, (_, i) => String(i + 1)) })}
-    ${(parseInt(a.circuitos, 10) || 1) > 1 ? fUni('alim.posicion', 'Circuito N° que alimenta este tablero', { opciones: Array.from({ length: parseInt(a.circuitos, 10) }, (_, i) => String(i + 1)) }) : ''}
+    ${UE.sinRef ? `${fUni('alim.circuitos', 'Cantidad de circuitos del tablero de origen', { opciones: Array.from({ length: 48 }, (_, i) => String(i + 1)) })}
+    ${(parseInt(a.circuitos, 10) || 1) > 1 ? fUni('alim.posicion', 'Circuito N° que alimenta este tablero', { opciones: Array.from({ length: parseInt(a.circuitos, 10) }, (_, i) => String(i + 1)) }) : ''}` : ''}
     <p class="muted ancho" style="margin:0">En el plano los circuitos del tablero de origen se dibujan bajo el dispositivo PB-1, en su barra; el circuito que alimenta este tablero sigue hacia abajo.</p>
     ${camposProt('alim', a, 'tipoProt')}
     ${fUni('alim.accesorios', 'Accesorios del dispositivo (PB-1)', { ph: 'Bobina MX, contacto auxiliar, enclavamiento', ancho: 1 })}
     ${fUni('alim.tipoBloqueo', 'Tipo de bloqueo PB-1', { opciones: TIPOS_BLOQUEO, vacio: false, ancho: 1 })}
-    ${htmlCircOrigen(m)}
+    ${UE.sinRef ? htmlCircOrigen(m) : htmlCircOrigenCompleto(m)}
     <h4 class="ancho" style="margin:12px 0 0">Conductor de alimentación</h4>
     ${fUni('cable.seccion', 'Cable (sección)', { ph: '3x70+1x35 mm²', lista: 'dl-cables' })}${fUni('cable.largo', 'Largo', { ph: '150 m' })}
     ${fUni('cable.tipo', 'Tipo de cable', { opciones: ['XTMU', 'RV-K', 'EVA', 'THHN', 'Cordón portátil (SOOW)', 'Minero tipo G-GC', 'Otro'] })}${fUni('cable.canal', 'Canalización', { opciones: ['Escalerilla', 'Bandeja', 'Tubo conduit', 'Mensajero / catenaria', 'Directo en pared', 'Subterráneo'] })}
     <datalist id="dl-cables">${['3x2,5+T mm²', '3x4+T mm²', '3x6+T mm²', '3x10+T mm²', '3x16+1x10 mm²', '3x25+1x16 mm²', '3x35+1x16 mm²', '3x50+1x25 mm²', '3x70+1x35 mm²', '3x95+1x50 mm²', '3x120+1x70 mm²', '3x150+1x95 mm²', '3x185+1x95 mm²', '3x240+1x120 mm²'].map(x => `<option value="${x}">`).join('')}</datalist></div></details>
-  <details class="ue-sec" open><summary>4 · Interruptor general (PB-2)</summary><div class="ue-g">
+  <details class="ue-sec" open><summary>3 · Interruptor general (PB-2)</summary><div class="ue-g">
     ${fUni('general.equipo', 'Identificación', { ph: 'Q0' })}
     ${camposProt('general', m.general)}
     ${fUni('general.bobina', 'Accesorios', { ph: 'Bobina MX, parada de emergencia', ancho: 1 })}
     ${fUni('general.tipoBloqueo', 'Tipo de bloqueo PB-2', { opciones: TIPOS_BLOQUEO, vacio: false, ancho: 1 })}</div></details>
-  <details class="ue-sec"><summary>5 · Protección diferencial y transformadores</summary><div class="ue-g">
+  <details class="ue-sec"><summary>4 · Protección diferencial y transformadores</summary><div class="ue-g">
     <p class="muted ancho" style="margin:0 0 4px">${esc(DIF_AYUDA)}</p>
     ${segU('dif.tiene', '¿Tiene protección diferencial general?', SINO)}
     ${m.dif.tiene === 'SI' ? `<datalist id="dl-dif">${((marcaCat(m.dif.marca) || (m.dif.marca ? {} : { dif: Object.values(CATALOGO).flatMap(x => x.dif || []) })).dif || []).map(x => `<option value="${esc(x)}">`).join('')}</datalist>`
@@ -7292,11 +7326,11 @@ function htmlEditorUni() {
       + fUni('trafoCtl.prot', 'Protección', { opciones: ['Fusibles 2 A (prim.) + 2 A (sec.)', 'Fusibles 1 A', 'MCB 2P 2 A', 'MCB 2P 4 A'] }) + fUni('trafoCtl.marca', 'Marca', { ph: 'Schneider / Legrand' })
       + fUni('trafoCtl.alimenta', 'Alimenta a', { ancho: 1, ph: 'Luces piloto, bobina MX, parada de emergencia' }) : ''}
   </div></details>
-  <details class="ue-sec" open><summary>6 · Barra y salidas (${(m.salidas || []).length})</summary>
+  <details class="ue-sec" open><summary>5 · Barra y salidas (${(m.salidas || []).length})</summary>
     <div class="ue-g">${fUni('barra.tension', 'Tensión de barra', { opciones: TENSIONES })}</div>${sal}
     <div class="grid2"><button type="button" class="big" id="btn-ue-sal">＋ Agregar salida</button><button type="button" class="big" id="btn-ue-salN">＋ Agregar varias iguales</button></div></details>
-  <details class="ue-sec"${siUni(sc.tiene) ? ' open' : ''}><summary>6b · Transformador T1 y tablero de servicios 400 V (centro de distribución)</summary>
-    <p class="muted" style="margin:0 0 6px">En los CCDD: desde la barra de 600 V, el interruptor Q-T1 alimenta el transformador T1 (sección 5) y el TDF 400 V de servicios (fuerza trifásica y monofásica).</p>
+  <details class="ue-sec"${siUni(sc.tiene) ? ' open' : ''}><summary>5b · Transformador T1 y tablero de servicios 400 V (centro de distribución)</summary>
+    <p class="muted" style="margin:0 0 6px">En los CCDD: desde la barra de 600 V, el interruptor Q-T1 alimenta el transformador T1 (sección 4) y el TDF 400 V de servicios (fuerza trifásica y monofásica).</p>
     <div class="ue-g">${segU('sec.tiene', '¿Tiene transformador T1 y tablero de servicios 400 V?', SINO, 1)}
     ${siUni(sc.tiene) ? fUni('sec.qt.equipo', 'Interruptor que alimenta T1', { ph: 'Q-T1' }) + fUni('sec.qt.calibre', 'Corriente', { lista: 'dl-calibres', ph: '400 A' })
       + fUni('sec.qt.tipoBloqueo', 'Tipo de bloqueo (Q-T1)', { opciones: TIPOS_BLOQUEO, vacio: false, ancho: 1 })
@@ -7306,18 +7340,18 @@ function htmlEditorUni() {
       + ((sc.dif || {}).tiene === 'SI' ? fUni('sec.dif.tipo', 'Tipo', { opciones: ['Relé diferencial con toroide', 'Bloque diferencial (Vigi)', 'Interruptor diferencial (RCCB)'] }) + fUni('sec.dif.cod', 'Código', { ph: '50G' })
         + fUni('sec.dif.clase', 'Tipo de diferencial', { opciones: DIF_CLASES, req: 1 }) + fUni('sec.dif.I', 'Sensibilidad', { opciones: ['30 mA', '100 mA', '300 mA', '500 mA', '1 A'] }) + fUni('sec.dif.T', 'Tiempo', { opciones: ['Instantáneo', '60 ms', '150 ms', '250 ms', '500 ms'] }) : '') : ''}</div>
     ${siUni(sc.tiene) ? sal2 + '<button type="button" class="big" id="btn-ue-sal2">＋ Agregar salida al tablero de servicios</button>' : ''}</details>
-  <details class="ue-sec"><summary>7 · Puesta a tierra</summary><div class="ue-g">
+  <details class="ue-sec"><summary>6 · Puesta a tierra</summary><div class="ue-g">
     ${segU('tp.tiene', '¿Tiene puesta a tierra?', SINO)}${fUni('tp.desc', 'Descripción', { ph: 'Barra Cu a malla del CCDD', ancho: 1 })}</div></details>
-  <details class="ue-sec" open><summary>8 · Otras fuentes de energía (PB-3)</summary><div class="ue-g">
+  <details class="ue-sec" open><summary>7 · Otras fuentes de energía (PB-3)</summary><div class="ue-g">
     ${segU('otraFuente.tiene', '¿El tablero puede recibir energía de otra fuente (respaldo, generador, interconexión, retorno)?', SINO, 1)}
     ${m.otraFuente.tiene === 'SI' ? fUni('otraFuente.desc', 'Fuente', { req: 1, ph: 'Grupo generador 150 kVA', ancho: 1 }) + fUni('otraFuente.equipo', 'Dispositivo que se bloquea (PB-3)', { req: 1, ancho: 1 }) + fUni('otraFuente.ubicacion', 'Ubicación', { ancho: 1 }) + fUni('otraFuente.tipoBloqueo', 'Tipo de bloqueo PB-3', { opciones: TIPOS_BLOQUEO, vacio: false, ancho: 1 }) : ''}
   </div></details>
-  <details class="ue-sec" open><summary>9 · Puntos de bloqueo y verificación</summary>
+  <details class="ue-sec" open><summary>8 · Puntos de bloqueo y verificación</summary>
     <div id="ue-pb-lista"></div>${pbx}
     <button type="button" class="big" id="btn-ue-pbx">＋ Agregar punto de bloqueo</button>
     <div class="ue-g">${fUni('verificacion', 'Verificación de ausencia de tensión', { area: 1, ancho: 1, ph: 'Con detector de tensión, aguas abajo de PB-2, en todas las fases y respecto a tierra.' })}</div></details>
-  <details class="ue-sec"><summary>10 · Observaciones</summary><div class="ue-g">${fUni('obs', 'Observaciones del diagrama', { area: 1, ancho: 1 })}</div></details>
-  <details class="ue-sec" open><summary>11 · Firmas</summary>
+  <details class="ue-sec"><summary>9 · Observaciones</summary><div class="ue-g">${fUni('obs', 'Observaciones del diagrama', { area: 1, ancho: 1 })}</div></details>
+  <details class="ue-sec" open><summary>10 · Firmas</summary>
     ${(() => { const p = perfilSesion();
       return `<p style="margin:0 0 8px"><b>Elaboró y revisó:</b> ${p ? esc(p.nombre) + ' · ' + esc(p.cargo) + (miFirma() ? ' · ✔ firma registrada' : ' · <span class="val-err">sin firma registrada</span>') : '<span class="val-err">ingresa como personal autorizado para firmar</span>'}</p>
       <p style="margin:0"><b>Aprueba y libera:</b> un Jefe de terreno o Jefe de departamento, desde su sesión y con su firma digital.</p>`; })()}
@@ -7327,7 +7361,7 @@ function renderEditorUni() {
   const abiertos = [...document.querySelectorAll('#ue-form details')].map(d => d.open);
   $('#ue-form').innerHTML = htmlEditorUni(); combos($('#ue-form'));
   if (abiertos.length) document.querySelectorAll('#ue-form details').forEach((d, i) => { if (abiertos[i] != null) d.open = abiertos[i]; });
-  renderRefVista(); actualizarUni(); setTimeout(() => aplicarGuia('#ue-form'), 0);
+  actualizarUni(); setTimeout(() => aplicarGuia('#ue-form'), 0);
 }
 ['input', 'change'].forEach(ev => document.addEventListener(ev, (e) => {
   const raiz = e.target.closest && (e.target.closest('#ue-form') ? '#ue-form' : e.target.closest('#pe-esq-form') ? '#pe-esq-form' : null);
@@ -7372,7 +7406,7 @@ function validarUni(m) {
   if (m.dif.tiene !== 'SI') av.push('Sin protección diferencial general registrada.');
   if (m.tp.tiene !== 'SI') av.push('Sin puesta a tierra registrada.');
   if (!(m.salidas || []).length) av.push('No hay salidas registradas.');
-  if (UE && UE.sug.size) av.push(`${UE.sug.size} dato(s) tomados del plano de referencia sin confirmar (marcados en amarillo).`);
+  if (UE && UE.sug.size) av.push(`${UE.sug.size} dato(s) precargados sin confirmar (en amarillo): verifícalos con la placa del tablero.`);
   return { err, av };
 }
 let ueTimer = null;
@@ -7424,7 +7458,6 @@ $('#ue-form').addEventListener('input', (e) => {
 $('#ue-form').addEventListener('change', (e) => {
   const el = e.target;
   if (el.id === 'ue-origen') { elegirOrigenUni(el.value); return; }
-  if (el.id === 'ue-ref-hoja') { UE.m.ref = el.value ? { hoja: el.value, i: null } : null; guardarLocalUni(); renderEditorUni(); return; }
   const k = el.dataset && el.dataset.k; if (!k || !UE) return;
   if ((/\.(marca|tipo|tipoProt|dif)$/.test(k) && !/^tablero\./.test(k)) || /^alim\.(circuitos|posicion)$/.test(k)) { guardarLocalUni(); renderEditorUni(); return; }
   if (k === 'alim.idTablero') {
@@ -7445,24 +7478,34 @@ $('#ue-form').addEventListener('click', (e) => {
     if (pisar && !confirm('¿Reemplazar los datos de alimentación ya ingresados por el esquema estándar?')) return;
     const n = alimStdAplicar(UE.m, key, UE.sug, pisar); guardarLocalUni(); renderEditorUni();
     toast(n.length ? `Esquema estándar cargado: ${n.length} dato(s) en amarillo para confirmar con la placa.` : 'La alimentación ya tenía todos los datos del esquema estándar.', 4500); return; }
+  const cp = e.target.closest('[data-circ-pos]'); if (cp) { normCircs(UE.m); UE.m.alim.posicion = String(+cp.dataset.circPos + 1); guardarLocalUni(); renderEditorUni(); return; }
+  const c1 = e.target.closest('[data-circ-pb1]');
+  if (c1) { const c = normCircs(UE.m)[+c1.dataset.circPb1], a = UE.m.alim; const mapa = { tipoProt: c.tipo, marca: c.marca, modelo: c.modelo, polos: c.polos, calibre: c.in, curva: c.curva };
+    Object.entries(mapa).forEach(([k, v]) => { if (v) { a[k] = v; UE.sug.add('alim.' + k); } }); if (c.id) { a.equipo = [c.id, 'Interruptor', String(c.tipo || '').replace(/\s*\(.*\)\s*/, '')].filter(Boolean).join(' '); UE.sug.add('alim.equipo'); }
+    guardarLocalUni(); renderEditorUni(); toast('Datos del circuito copiados al PB-1 (amarillo).', 3500); return; }
+  if (e.target.closest('#btn-ue-circ')) { const arr = normCircs(UE.m), u = arr[arr.length - 1] || {}, pref = String(u.id || 'Q-A').replace(/\d+$/, '') || 'Q-A', num = Math.max(0, ...arr.map(x => parseInt(String(x.id || '').match(/(\d+)$/)?.[1] || 0, 10)));
+    arr.push({ id: pref + (num + 1), carga: u.carga || '', tipo: u.tipo || 'MCCB (caja moldeada)', polos: u.polos || '3', in: u.in || '', dif: u.dif || '', difTipo: u.difTipo || '', difDisp: u.difDisp || '', destino: '', destinoId: '' }); UE.m.alim.circuitos = String(arr.length); guardarLocalUni(); renderEditorUni(); return; }
+  if (e.target.closest('#btn-ue-circN')) { const arr = normCircs(UE.m); agregarVariasSal(arr); UE.m.alim.circuitos = String(Math.min(48, arr.length)); arr.length = Math.min(48, arr.length); guardarLocalUni(); renderEditorUni(); return; }
+  if (e.target.closest('#btn-ue-origen-esq')) { const key = $('#ue-origen-plant').value; if (!key) { toast('Elige primero el tipo de tablero de origen.'); return; }
+    const tiene = normCircs(UE.m).some(c => c.id || c.in || c.destino); if (tiene && !confirm('¿Reemplazar los circuitos del tablero de origen por los del esquema estándar?')) return;
+    const n = esquemaOrigen(key); guardarLocalUni(); renderEditorUni(); toast(`Esquema estándar cargado: ${n} circuitos (amarillo). Revisa cuál alimenta a este tablero (⚡) y ajusta lo que difiera.`, 5500); return; }
   if (e.target.closest('#btn-ue-origen-cargar')) { const n = cargarDesdeOrigen(UE.m, UE.m.alim.idTablero, false); guardarLocalUni(); renderEditorUni(); toast(n.length ? `Se completaron ${n.length} dato(s) desde el diagrama del origen (amarillo).` : 'El formulario ya tenía todos los datos del origen.', 4500); return; }
   if (e.target.closest('#btn-ue-origen-hacer')) { const id = UE.m.alim.idTablero; guardarLocalUni(); toast('Se abre el diagrama del origen con su esquema estándar. Al terminar, vuelve con "atrás" y pulsa "Cargar sus datos".', 5500); abrirEditorUni(id); return; }
   const sg = e.target.closest('[data-seg] button');
   if (sg) { setP(UE.m, sg.closest('[data-seg]').dataset.seg, sg.dataset.v); guardarLocalUni(); renderEditorUni(); return; }
-  const r = e.target.closest('[data-ref-i]');
-  if (r) { const i = +r.dataset.refI; UE.m.ref = { hoja: REF.tableros[i].hoja, i }; guardarLocalUni(); renderEditorUni(); return; }
   if (e.target.closest('#btn-ue-sal2')) { const sc = UE.m.sec = UE.m.sec || {}; const n = (sc.salidas || []).length + 11; (sc.salidas = sc.salidas || []).push({ id: 'Q' + n, carga: 'enchufe3', tipo: 'MCB (miniatura)', desc: '', polos: '3', in: '', dif: '30 mA', difTipo: 'Tipo A', difDisp: 'Disyuntor diferencial (RCBO)', destino: '', destinoId: '' }); guardarLocalUni(); renderEditorUni(); return; }
   if (e.target.closest('[data-dif-todos]')) { if (difATodos(UE.m)) { guardarLocalUni(); renderEditorUni(); toast('Diferencial aplicado a los circuitos del tablero de origen ✔'); } return; }
   if (e.target.closest('#btn-ue-salN')) { const lista = UE.m.salidas = UE.m.salidas || []; agregarVariasSal(lista); guardarLocalUni(); renderEditorUni(); return; }
   if (e.target.closest('#btn-ue-sal')) { const n = (UE.m.salidas || []).length + 1; (UE.m.salidas = UE.m.salidas || []).push({ id: 'Q' + n, carga: 'enchufe3', tipo: 'MCB (miniatura)', desc: '', polos: '3', in: '', dif: '', destino: '', destinoId: '' }); guardarLocalUni(); renderEditorUni(); return; }
   const d = e.target.closest('[data-sal-del]');
+  if (d && d.dataset.salDel.startsWith('alim.circs:')) { if (confirm('¿Quitar este circuito del tablero de origen?')) { quitarCirc(+d.dataset.salDel.split(':')[1]); guardarLocalUni(); renderEditorUni(); } return; }
   if (d) { const [b, i] = d.dataset.salDel.split(':'); if (confirm('¿Quitar esta salida?')) { getP(UE.m, b).splice(+i, 1); guardarLocalUni(); renderEditorUni(); } return; }
   const u = e.target.closest('[data-sal-up]');
+  if (u && u.dataset.salUp.startsWith('alim.circs:')) { subirCirc(+u.dataset.salUp.split(':')[1]); guardarLocalUni(); renderEditorUni(); return; }
   if (u) { const [b, x] = u.dataset.salUp.split(':'), i = +x; if (i > 0) { const s = getP(UE.m, b); [s[i - 1], s[i]] = [s[i], s[i - 1]]; guardarLocalUni(); renderEditorUni(); } return; }
   if (e.target.closest('#btn-ue-pbx')) { (UE.m.pbExtra = UE.m.pbExtra || []).push({ equipo: '', ubicacion: '', tipo: TIPOS_BLOQUEO[0] }); guardarLocalUni(); renderEditorUni(); return; }
   const px = e.target.closest('[data-pbx-del]');
   if (px) { UE.m.pbExtra.splice(+px.dataset.pbxDel, 1); guardarLocalUni(); renderEditorUni(); return; }
-  if (e.target.closest('#btn-ue-usar-ref')) usarDatosRef();
   if (e.target.closest('#btn-ue-plantilla')) {
     const key = $('#ue-plantilla').value, tp = TIPOS.find(x => x.key === key);
     if ((UE.m.salidas || []).length && !confirm(`¿Cargar el esquema estándar "${tp.nombre}"? Reemplaza protecciones, diferencial, transformadores y salidas (se conserva el origen y el punto de bloqueo PB-1).`)) return;
@@ -7470,31 +7513,10 @@ $('#ue-form').addEventListener('click', (e) => {
   }
 });
 // Copia al formulario los datos leídos del plano (quedan marcados como sugeridos hasta que se confirmen)
-function usarDatosRef() {
-  const m = UE.m, tab = m.ref && m.ref.i != null ? REF.tableros[m.ref.i] : null; if (!tab) return;
-  const hoja = REF.hojas.find(h => h.id === tab.hoja), d = tab.datos || {}, puestos = [];
-  const poner = (k, v) => { if (v && !getP(m, k)) { setP(m, k, v); UE.sug.add(k); puestos.push(k); } };
-  poner('general.marca', d.marca); poner('general.modelo', d.modelo); poner('general.in', d.in); poner('general.isd', d.isd); poner('general.calibre', d.calibre);
-  if (d.dif) { const [I, T] = d.dif.split(' · '); if (!m.dif.tiene) { m.dif.tiene = 'SI'; } poner('dif.I', I); poner('dif.T', T); }
-  if (d.trafo) { if (!m.trafo.tiene) m.trafo.tiene = 'SI'; poner('trafo.kva', d.trafo); }
-  if (d.tension && !m.tablero.tension) poner('tablero.tension', d.tension);
-  poner('cable.largo', (tab.cable || {}).L && tab.cable.L.replace(/^L\s*[:=]\s*/i, '').replace(/\s*mts?\.?$/i, ' m').replace(/\s+/g, ' ').trim());
-  poner('cable.seccion', (tab.cable || {}).S && tab.cable.S.replace(/^S\s*[:=]\s*/i, '').trim());
-  if (tab.aa) {
-    if (tab.aa.tipo === 'tablero') {
-      const k = claveNum(tab.aa.nombre), t2 = k && tablerosActivos().find(x => claveTablero(x) === k && x.id !== m.id);
-      if (t2 && !m.alim.idTablero) { m.alim.tipo = 'tablero'; m.alim.idTablero = t2.id; poner('alim.nombre', nombreTab(t2)); }
-      else poner('alim.nombre', tab.aa.nombre);
-    } else poner('alim.nombre', tab.aa.nombre.toLocaleUpperCase('es-CL'));
-  }
-  m.origenDatos = `Plano ${hoja.plano} ${hoja.titulo} (${hoja.archivo})` + (m.origenDatos && !/^Plano /.test(m.origenDatos) ? ' + ' + m.origenDatos : '');
-  guardarLocalUni(); renderEditorUni();
-  toast(puestos.length ? `${puestos.length} dato(s) copiados del plano. Verifícalos con las fotos o en terreno.` : 'El formulario ya tenía esos datos.', 5000);
-}
 const modeloLimpio = () => { const m = JSON.parse(JSON.stringify(UE.m)); m._sug = [...UE.sug]; m.descRev = $('#ue-descrev').value.trim(); return m; };
 $('#ue-descrev').addEventListener('input', () => { if (UE) { UE.m.descRev = $('#ue-descrev').value.trim(); guardarLocalUni(); actualizarUni(true); } });
 // Tocar un componente del diagrama abre sus datos en el formulario
-const SEC_ZONA = { tablero: '2', alim: '3', general: '4', dif: '5', trafo: '5', trafoCtl: '5', salida: '6', sec: '6b', secsal: '6b', tp: '7', otra: '8', pb: '9' };
+const SEC_ZONA = { tablero: '1', alim: '2', general: '3', dif: '4', trafo: '4', trafoCtl: '4', salida: '5', sec: '5b', secsal: '5b', tp: '6', otra: '7', pb: '8' };
 // Teléfono: una cosa a la vez (Datos o Plano) para que la pantalla no salte al editar
 const esMovil = () => matchMedia('(max-width: 899px)').matches;
 const altoCabecera = () => { const h = document.querySelector('header'); if (h) document.documentElement.style.setProperty('--hdr', h.offsetHeight + 'px'); };
@@ -7512,18 +7534,17 @@ document.addEventListener('click', (e) => { const b = e.target.closest('.mov-tab
 vistaMovil();
 // ===== MODO GUIADO: un paso a la vez, con explicación simple, lo que falta y el plano enfocado en esa parte =====
 const GUIA_PASOS = {
-  '1': ['Referencias del tablero', 'Adjunta fotos del tablero abierto, de su placa o un plano existente. No es obligatorio, pero ayuda a quien revisa y aprueba.', []],
-  '2': ['¿Qué tablero es?', 'Confirma el nombre, la tensión y las fases. Normalmente ya viene completo desde la ficha del tablero.', ['tablero']],
-  '3': ['¿De dónde llega la energía? (PB-1)', 'Elige el tablero o CCDD de origen y el interruptor que alimenta a este tablero: es el primer punto de bloqueo. Si el origen tiene varios circuitos, indica cuál es el de este tablero.', ['alim']],
-  '4': ['Interruptor general (PB-2)', 'Es el interruptor que corta todo el tablero. Copia los datos de su placa: marca, modelo y calibre. Si no sabes un dato, elige "Otro (escribir)".', ['general']],
-  '5': ['Diferencial y transformadores', 'Responde Sí o No. Si hay protección diferencial, indica su sensibilidad y su tipo (A, AC, B…). Lo mismo con transformadores dentro del tablero.', ['dif', 'trafo', 'trafoCtl']],
-  '6': ['Salidas del tablero', 'Una fila por cada interruptor de salida: qué alimenta y su corriente. Para enchufes iguales usa "Agregar varias iguales".', ['salida']],
-  '6b': ['Transformador T1 y servicios 400 V', 'Solo para centros de distribución (CDD/TBT) con transformador interno y tablero de servicios.', ['trafo', 'sec', 'secsal']],
-  '7': ['Puesta a tierra', 'Indica dónde se conecta la tierra del tablero (malla, barra del CCDD…).', ['tp']],
-  '8': ['Otras fuentes de energía (PB-3)', 'Grupo generador, UPS, baterías o respaldo desde otro tablero. Si no hay, responde No.', ['otra']],
-  '9': ['Puntos de bloqueo', 'Se arman solos con los pasos anteriores. Revisa que el orden sea el correcto y agrega los que falten.', ['pb']],
-  '10': ['Observaciones', 'Cualquier aclaración útil para quien use el diagrama en terreno.', []],
-  '11': ['Firmas y envío', 'Revisa la "Revisión de seguridad" (abajo) y firma para enviar a aprobación.', []]
+  '1': ['¿Qué tablero es?', 'Confirma el nombre, la tensión y las fases. Normalmente ya viene completo desde la ficha del tablero.', ['tablero']],
+  '2': ['¿De dónde llega la energía? (PB-1)', 'Elige el tablero o CCDD de origen y el interruptor que alimenta a este tablero: es el primer punto de bloqueo. Si el origen tiene varios circuitos, indica cuál es el de este tablero.', ['alim']],
+  '3': ['Interruptor general (PB-2)', 'Es el interruptor que corta todo el tablero. Copia los datos de su placa: marca, modelo y calibre. Si no sabes un dato, elige "Otro (escribir)".', ['general']],
+  '4': ['Diferencial y transformadores', 'Responde Sí o No. Si hay protección diferencial, indica su sensibilidad y su tipo (A, AC, B…). Lo mismo con transformadores dentro del tablero.', ['dif', 'trafo', 'trafoCtl']],
+  '5': ['Salidas del tablero', 'Una fila por cada interruptor de salida: qué alimenta y su corriente. Para enchufes iguales usa "Agregar varias iguales".', ['salida']],
+  '5b': ['Transformador T1 y servicios 400 V', 'Solo para centros de distribución (CDD/TBT) con transformador interno y tablero de servicios.', ['trafo', 'sec', 'secsal']],
+  '6': ['Puesta a tierra', 'Indica dónde se conecta la tierra del tablero (malla, barra del CCDD…).', ['tp']],
+  '7': ['Otras fuentes de energía (PB-3)', 'Grupo generador, UPS, baterías o respaldo desde otro tablero. Si no hay, responde No.', ['otra']],
+  '8': ['Puntos de bloqueo', 'Se arman solos con los pasos anteriores. Revisa que el orden sea el correcto y agrega los que falten.', ['pb']],
+  '9': ['Observaciones', 'Cualquier aclaración útil para quien use el diagrama en terreno.', []],
+  '10': ['Firmas y envío', 'Revisa la "Revisión de seguridad" (abajo) y firma para enviar a aprobación.', []]
 };
 const GUIA = { on: ls.get('guiaOn', true), paso: {} };
 const numSec = (d) => ((d.querySelector('summary') || {}).textContent || '').trim().split(' ·')[0];
@@ -7624,6 +7645,7 @@ function zoomUEV(f, cx, cy) {
 $('#ue-barra').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-uev]'); if (!b || !UE) return; const a = b.dataset.uev;
   if (a === 'ver') { UEV.vb = null; dibujarVistaUni(); }
+  else if (a === 'full') alternarPC($('#ue-lienzo').closest('.pe-main'));
   else if (a === 'mas') zoomUEV(1.4); else if (a === 'menos') zoomUEV(1 / 1.4);
   else if (a === 'p0' || a === 'p1') { UEV.pag = +a.slice(1); UEV.vb = null; dibujarVistaUni(); }
   else if (a === 'dibujo') abrirDibujoUni();
@@ -7814,8 +7836,7 @@ function renderUniTableros() {
   const lista = tablerosActivos().filter(t => (todos || clavePlantilla(t) === unTipo) && (!q || [t.id, nombreTab(t), t.ubicacion, t.tag].join(' ').toUpperCase().includes(q)));
   $('#un-tabs').innerHTML = lista.length ? lista.slice(0, 60).map(t => {
     const est = pa[t.id] ? `⏳ Rev. ${pa[t.id].rev} por aprobar` : bo[t.id] ? `✏️ Borrador Rev. ${bo[t.id].rev}` : em[t.id] ? `✔ Rev. ${em[t.id].rev} vigente` : 'Sin diagrama GEO ELEC';
-    const refs = refsDeTablero(t).length ? ' · 📐 tiene plano de referencia' : '';
-    return `<li class="con-adm"><div class="info"><b>${esc(t.id)} · ${esc(nombreTab(t) || '')}</b><small>${esc([t.tipo, t.ubicacion].filter(Boolean).join(' · '))}<br>${est}${refs}</small></div>
+    return `<li class="con-adm"><div class="info"><b>${esc(t.id)} · ${esc(nombreTab(t) || '')}</b><small>${esc([t.tipo, t.ubicacion].filter(Boolean).join(' · '))}<br>${est}</small></div>
       <div class="acc-adm"><button type="button" class="btn-pdf" data-un-tab="${esc(t.id)}">${bo[t.id] ? 'Seguir borrador' : em[t.id] ? 'Nueva revisión' : 'Confeccionar con esquema ' + tp.codigo}</button></div></li>`;
   }).join('') + (lista.length > 60 ? `<li><div class="info"><small>… ${lista.length - 60} más: usa el buscador.</small></div></li>` : '')
     : `<li><div class="info"><small>No hay tableros de este tipo registrados${q ? ' con esa búsqueda' : ''}. Regístralos con su QR (alta del tablero) o revisa el plano tipo.</small></div></li>`;
@@ -9548,6 +9569,8 @@ function cerrarVisor(desdeHist = false) {
   if (abierto && !desdeHist && history.state && history.state.vis) { trasPop.push(() => {}); history.back(); }
 }
 $('#vis-cerrar').addEventListener('click', () => cerrarVisor());
+if (!document.fullscreenEnabled) $('#vis-full').hidden = true;   // iPhone: el visor ya ocupa toda la pantalla
+$('#vis-full').addEventListener('click', () => { try { if (document.fullscreenElement) document.exitFullscreen(); else $('#visor').requestFullscreen({ navigationUI: 'hide' }); } catch (e) {} });
 $('#vis-desc').addEventListener('click', descargarVisor);
 // ---- Zoom del visor: se recorre con la rueda / el dedo (scroll) y se acerca con pellizco, Ctrl+rueda, doble toque o + / − ----
 const ZMIN = 0.5, ZMAX = 6;
