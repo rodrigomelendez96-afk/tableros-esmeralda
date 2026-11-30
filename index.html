@@ -291,12 +291,16 @@
   .ue-sal-h { display: flex; justify-content: space-between; align-items: center; }
   .ue-sal-h button { min-height: 36px; padding: 4px 12px; margin-left: 6px; }
   #ue-prev .ue-svg { width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; }
-  /* Pantalla completa de planos y diagramas */
-  .pc-on { position: fixed !important; inset: 0; z-index: 9000; background: var(--fondo); margin: 0 !important; width: auto !important; max-width: none !important; display: flex !important; flex-direction: column;
+  /* Pantalla completa de planos y diagramas: el dibujo y, al lado (o abajo en vertical), el panel de confección guiada */
+  .pc-on { position: fixed !important; inset: 0; z-index: 9000; background: var(--fondo); margin: 0 !important; width: auto !important; max-width: none !important;
     padding: calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)); overflow: hidden; }
+  .pe-wrap.pc-on { display: grid !important; gap: 8px; grid-template-columns: minmax(0, 1fr) minmax(320px, 40vw); grid-template-rows: minmax(0, 1fr); }
+  @media (orientation: portrait) { .pe-wrap.pc-on { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 46%) minmax(0, 1fr); } }
+  body.pc-activa .pe-wrap.pc-on > .pe-main, body.pc-activa .pe-wrap.pc-on > .pe-side { display: flex !important; flex-direction: column; min-height: 0; position: static; margin: 0; }
+  .pe-wrap.pc-on > .pe-side { overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 70px; }
   .pc-on .pe-barra { display: flex; overflow-x: auto; flex: 0 0 auto; } .pc-on .pe-barra button { flex: 0 0 66px; }
-  .pc-on .pe-lienzo { height: auto !important; min-height: 0; flex: 1 1 auto; } .pc-on > .muted { display: none; }
-  .pc-salir { position: absolute; bottom: calc(14px + env(safe-area-inset-bottom)); right: 14px; z-index: 30; box-shadow: 0 2px 10px rgba(0,0,0,.35); min-height: 44px; padding: 6px 12px; font-weight: 700; background: var(--tinta); color: #fff; border: 0; border-radius: 10px; }
+  .pc-on .pe-lienzo { height: auto !important; min-height: 0; flex: 1 1 auto; }
+  .pc-salir { position: absolute; bottom: calc(14px + env(safe-area-inset-bottom)); right: 14px; z-index: 30; min-height: 44px; padding: 6px 12px; font-weight: 700; background: var(--tinta); color: #fff; border: 0; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
   body.pc-activa { overflow: hidden; }
   .ue-sal-pos { border-color: var(--rojo) !important; box-shadow: inset 0 0 0 1px var(--rojo); }
   .ue-lienzo { cursor: grab; } .ue-lienzo.arrastra { cursor: grabbing; }
@@ -1661,7 +1665,7 @@ const CONFIG = {
 };
 
 // Versión visible al pie de la pantalla de inicio (sirve para confirmar que el teléfono tiene la última)
-const VERSION_APP = 'v54 · 30-11-2026';
+const VERSION_APP = 'v55 · 30-11-2026';
 const NIVELES = ['SNV', 'Producción', 'Acarreo', 'Hundimiento', 'UCL'];
 const NIVEL_ETQ = { SNV: 'SNV · Sub nivel ventilación', UCL: 'UCL' };
 const EMPRESA = 'GEOVITA';
@@ -6341,7 +6345,7 @@ document.addEventListener('click', (e) => {
   else if (acc === 'duplicar' && sel.length) duplicarSelPE();
   else if (acc === 'zoom+') zoomPE(1 / 1.4);
   else if (acc === 'zoom-') zoomPE(1.4);
-  else if (acc === 'full') alternarPC($('#pe-lienzo').closest('.pe-main'));
+  else if (acc === 'full') alternarPC($('#pe-lienzo').closest('.pe-wrap'));
   else if (acc === 'ajustar') { ajustarVistaPE(); dibujarPE(); }
   else if (acc === 'cancelar') { PE.pend = []; PE.cursor = null; if (PE.modo === 'mover' || PE.modo === 'copiar') PE.modo = 'sel'; renderEditorPlano(); }
   else if (acc === 'finLinea') { const p = PE.pend.slice(); PE.pend = []; if (p.length >= 4) { cambioPE(m => m.add.push({ k: 'l', p, w: 0.3, dash: PE.dash ? 1 : 0 })); PE.sel = [{ k: 'add', i: PE.m.add.length - 1 }]; PE.modo = 'sel'; } renderEditorPlano(); }
@@ -6395,7 +6399,7 @@ function htmlEsqTipo() {
   UE = { m: PE.m.uni, sug: new Set(), t: {}, sinRef: true };
   try { h = htmlEditorUni(); } finally { UE = UE0; }
   const i9 = h.indexOf('<details class="ue-sec" open><summary>8 ·'); if (i9 > 0) h = h.slice(0, i9);
-  return h.replace(/<div class="ancho ue-esq-alim">[\s\S]*?<\/p><\/div>/, '').replace(/<div class="ue-f ancho ue-origen">[\s\S]*?<\/p><\/div>/, '').replace(/<div class="ancho ue-esq">[\s\S]*?<\/p><\/div>/, '').replace(/ id="(btn-ue-sal(?:2|N)?|dl-marcas|dl-calibres|dl-icu|dl-cables|ue-dl-pers)"/g, ' id="pe-$1"').replace(/ list="(dl-marcas|dl-calibres|dl-icu|dl-cables)"/g, ' list="pe-$1"');
+  return h.replace(/<div class="ancho ue-esq-alim">[\s\S]*?<\/p><\/div>/, '').replace(/<div class="ancho ue-esq ue-esq-origen">[\s\S]*?<\/p><\/div>/, '').replace(/<div class="ue-f ancho ue-origen">[\s\S]*?<\/p><\/div>/, '').replace(/<div class="ancho ue-esq">[\s\S]*?<\/p><\/div>/, '').replace(/ id="(btn-ue-sal(?:2|N)?|dl-marcas|dl-calibres|dl-icu|dl-cables|ue-dl-pers)"/g, ' id="pe-$1"').replace(/ list="(dl-marcas|dl-calibres|dl-icu|dl-cables)"/g, ' list="pe-$1"');
 }
 function renderEsqPE() {
   if (!PE || !PE.m.uni) return;
@@ -7115,9 +7119,26 @@ function normCircs(m) {
   if (a.posicion && +a.posicion > a.circs.length) a.posicion = String(a.circs.length);
   return a.circs;
 }
+function tipoEsqOrigen(m) {
+  const a = m.alim || {}, t = a.tipo === 'tablero' && a.idTablero ? buscarCache(a.idTablero) : null, k = t ? clavePlantilla(t) : '';
+  return k || (/CCDD|CDD|SUBESTA|S\/E/i.test(a.nombre || '') ? 'CDD' : '');
+}
+function htmlEsquemaOrigen(m) {
+  const k = tipoEsqOrigen(m), tipos = TIPOS.filter(x => PLANTILLAS[x.key]);
+  return `<div class="ancho ue-esq ue-esq-origen"><label>Esquema estándar del tipo de tablero de origen</label>
+    <div class="ue-esq-f"><select id="ue-origen-plant"><option value="">— Elegir tipo de tablero —</option>${tipos.map(x => `<option value="${x.key}"${x.key === k ? ' selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>
+      <button type="button" id="btn-ue-origen-esq">Cargar esquema</button></div>
+    <p class="muted" style="margin:6px 0 0">Carga los circuitos típicos del tablero de origen (como en las salidas), marca el que alimenta a este tablero y completa su dispositivo PB-1 y la tensión. Lo precargado queda en <span class="sug-mues">amarillo</span> hasta que lo confirmes.</p></div>`;
+}
+function pb1DesdeCirc(k, pisar) {
+  const a = UE.m.alim, c = normCircs(UE.m)[k]; if (!c) return 0; let n = 0;
+  const poner = (campo, v) => { if (!v) return; if (!pisar && a[campo]) return; a[campo] = v; UE.sug.add('alim.' + campo); n++; };
+  [['tipoProt', c.tipo], ['marca', c.marca], ['modelo', c.modelo], ['polos', c.polos], ['calibre', c.in], ['curva', c.curva]].forEach(([f, v]) => poner(f, v));
+  if (c.id) poner('equipo', [c.id, 'Interruptor', String(c.tipo || '').replace(/\s*\(.*\)\s*/, '')].filter(Boolean).join(' '));
+  return n;
+}
 function htmlCircOrigenCompleto(m) {
   const arr = normCircs(m), pos = circuitosOrigen(m).pos, ids = tablerosActivos().filter(x => x.id !== m.id), a = m.alim;
-  const tOrig = a.tipo === 'tablero' && a.idTablero ? buscarCache(a.idTablero) : null, kOrig = tOrig ? clavePlantilla(tOrig) : '';
   const card = (c, k) => { const b = `alim.circs.${k}`, es = k === pos; return `<div class="ue-sal${es ? ' ue-sal-pos' : ''}">
       <div class="ue-sal-h"><b>Circuito ${k + 1}${es ? ' · ⚡ ALIMENTA ESTE TABLERO' : ''}</b><span>${es ? '' : `<button type="button" data-circ-pos="${k}" title="Este circuito alimenta a este tablero">⚡</button>`}<button type="button" data-sal-up="alim.circs:${k}" aria-label="Subir">↑</button><button type="button" data-sal-del="alim.circs:${k}" aria-label="Quitar">✕</button></span></div>
       <div class="ue-g">${fUni(`${b}.id`, 'Identificación', { ph: 'Q-A' + (k + 1) })}${fUni(`${b}.carga`, 'Tipo de carga', { opciones: CARGAS.map(x => x[1]) })}${fUni(`${b}.tipo`, 'Protección', { opciones: ['MCB (miniatura)', 'MCCB (caja moldeada)', 'Diferencial (RCCB)', 'Guardamotor', 'Fusibles'] })}
@@ -7127,10 +7148,8 @@ function htmlCircOrigenCompleto(m) {
       ${fUni(`${b}.cable`, 'Cable del circuito', { ph: '3x95+1x50 mm²', lista: 'dl-cables' })}${fUni(`${b}.kw`, 'Potencia de la carga', { ph: '15 kW' })}
       ${es ? `<p class="muted ancho" style="margin:0">Alimenta a ESTE tablero. Su dispositivo de bloqueo (PB-1) se define arriba. <button type="button" data-circ-pb1="${k}">↥ Copiar estos datos al PB-1</button></p>`
         : `${fUni(`${b}.destinoId`, 'Alimenta al tablero (GEO ELEC)', { opciones: ids.map(x => x.id), ancho: 1 })}${fUni(`${b}.destino`, 'Alimenta a (texto en el plano)', { ph: 'TDA N°12 · o RESERVA', ancho: 1, may: 1 })}`}</div></div>`; };
-  const tiposEsq = TIPOS.filter(x => PLANTILLAS[x.key]);
   return `<div class="ancho ue-circ2"><h4 style="margin:12px 0 4px">Circuitos del tablero de origen (${arr.length})</h4>
-    <div class="ue-esq-f"><select id="ue-origen-plant"><option value="">— Esquema estándar del origen —</option>${tiposEsq.map(x => `<option value="${x.key}"${x.key === kOrig ? ' selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>
-      <button type="button" id="btn-ue-origen-esq">Cargar circuitos del esquema</button></div>
+
     <p class="muted" style="margin:4px 0 6px">Cada circuito se confecciona igual que las salidas de un tablero. Marca con ⚡ el que alimenta a este tablero. Escribe RESERVA en "Alimenta a" si está libre. ${esc(DIF_AYUDA)}</p>
     ${arr.length > 1 ? `<button type="button" data-dif-todos="1" style="margin:0 0 6px">⇉ Aplicar el diferencial del circuito ${pos + 1} (este tablero) a todos los circuitos</button>` : ''}
     ${arr.map((c, k) => card(c, k)).join('')}
@@ -7150,6 +7169,8 @@ function esquemaOrigen(key) {
   const pos = Math.max(0, lista.findIndex(x => x.carga === 'tablero'));
   a.circs = lista; a.circuitos = String(lista.length); a.posicion = String(pos + 1);
   lista.forEach((c, k) => ['id', 'carga', 'tipo', 'in', 'polos', 'dif', 'destino'].forEach(f => { if (c[f]) UE.sug.add(`alim.circs.${k}.${f}`); }));
+  if (!a.tension && ((P.m.barra || {}).tension || (P.m.tablero || {}).tension)) { a.tension = (P.m.barra || {}).tension || P.m.tablero.tension; UE.sug.add('alim.tension'); }
+  pb1DesdeCirc(pos, false);   // el dispositivo PB-1 sale del circuito que alimenta a este tablero
   return lista.length;
 }
 // ===== Origen de la alimentación: tablero o esquema ya cargado en el sistema =====
@@ -7287,8 +7308,9 @@ function htmlEditorUni() {
     <p class="muted ancho" style="margin:4px 0 0">${esc([m.tablero.tipo, m.tablero.nivel, m.tablero.ubic, m.tablero.tag ? 'TAG ' + m.tablero.tag : 'Sin TAG'].filter(Boolean).join(' · '))}</p></div></details>
   <details class="ue-sec" open><summary>2 · Alimentación aguas arriba (PB-1)</summary><div class="ue-g">
     ${segU('alim.tipo', 'El tablero se alimenta desde', [['tablero', 'Otro tablero GEO ELEC'], ['externa', 'CCDD, S/E u otro']], 1)}
-    ${htmlEsquemaAlim(m)}
     ${htmlOrigenUni(m)}
+    ${htmlEsquemaOrigen(m)}
+    ${htmlEsquemaAlim(m)}
     ${fUni('alim.nombre', 'Nombre del origen', { req: 1, ph: 'CCDD N°3 CALLE 33 ACCESO 6', may: 1, ancho: 1 })}
     ${fUni('alim.equipo', 'Dispositivo que se bloquea (PB-1)', { req: 1, ph: 'Q-A0 Interruptor general CCDD N°3', ancho: 1 })}
     ${fUni('alim.tension', 'Tensión de origen', { opciones: TENSIONES })}
@@ -7480,9 +7502,7 @@ $('#ue-form').addEventListener('click', (e) => {
     toast(n.length ? `Esquema estándar cargado: ${n.length} dato(s) en amarillo para confirmar con la placa.` : 'La alimentación ya tenía todos los datos del esquema estándar.', 4500); return; }
   const cp = e.target.closest('[data-circ-pos]'); if (cp) { normCircs(UE.m); UE.m.alim.posicion = String(+cp.dataset.circPos + 1); guardarLocalUni(); renderEditorUni(); return; }
   const c1 = e.target.closest('[data-circ-pb1]');
-  if (c1) { const c = normCircs(UE.m)[+c1.dataset.circPb1], a = UE.m.alim; const mapa = { tipoProt: c.tipo, marca: c.marca, modelo: c.modelo, polos: c.polos, calibre: c.in, curva: c.curva };
-    Object.entries(mapa).forEach(([k, v]) => { if (v) { a[k] = v; UE.sug.add('alim.' + k); } }); if (c.id) { a.equipo = [c.id, 'Interruptor', String(c.tipo || '').replace(/\s*\(.*\)\s*/, '')].filter(Boolean).join(' '); UE.sug.add('alim.equipo'); }
-    guardarLocalUni(); renderEditorUni(); toast('Datos del circuito copiados al PB-1 (amarillo).', 3500); return; }
+  if (c1) { pb1DesdeCirc(+c1.dataset.circPb1, true); guardarLocalUni(); renderEditorUni(); toast('Datos del circuito copiados al PB-1 (amarillo).', 3500); return; }
   if (e.target.closest('#btn-ue-circ')) { const arr = normCircs(UE.m), u = arr[arr.length - 1] || {}, pref = String(u.id || 'Q-A').replace(/\d+$/, '') || 'Q-A', num = Math.max(0, ...arr.map(x => parseInt(String(x.id || '').match(/(\d+)$/)?.[1] || 0, 10)));
     arr.push({ id: pref + (num + 1), carga: u.carga || '', tipo: u.tipo || 'MCCB (caja moldeada)', polos: u.polos || '3', in: u.in || '', dif: u.dif || '', difTipo: u.difTipo || '', difDisp: u.difDisp || '', destino: '', destinoId: '' }); UE.m.alim.circuitos = String(arr.length); guardarLocalUni(); renderEditorUni(); return; }
   if (e.target.closest('#btn-ue-circN')) { const arr = normCircs(UE.m); agregarVariasSal(arr); UE.m.alim.circuitos = String(Math.min(48, arr.length)); arr.length = Math.min(48, arr.length); guardarLocalUni(); renderEditorUni(); return; }
@@ -7645,7 +7665,7 @@ function zoomUEV(f, cx, cy) {
 $('#ue-barra').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-uev]'); if (!b || !UE) return; const a = b.dataset.uev;
   if (a === 'ver') { UEV.vb = null; dibujarVistaUni(); }
-  else if (a === 'full') alternarPC($('#ue-lienzo').closest('.pe-main'));
+  else if (a === 'full') alternarPC($('#ue-lienzo').closest('.pe-wrap'));
   else if (a === 'mas') zoomUEV(1.4); else if (a === 'menos') zoomUEV(1 / 1.4);
   else if (a === 'p0' || a === 'p1') { UEV.pag = +a.slice(1); UEV.vb = null; dibujarVistaUni(); }
   else if (a === 'dibujo') abrirDibujoUni();
