@@ -1665,7 +1665,7 @@ const CONFIG = {
 };
 
 // Versión visible al pie de la pantalla de inicio (sirve para confirmar que el teléfono tiene la última)
-const VERSION_APP = 'v55 · 30-11-2026';
+const VERSION_APP = 'v56 · 30-11-2026';
 const NIVELES = ['SNV', 'Producción', 'Acarreo', 'Hundimiento', 'UCL'];
 const NIVEL_ETQ = { SNV: 'SNV · Sub nivel ventilación', UCL: 'UCL' };
 const EMPRESA = 'GEOVITA';
@@ -6929,8 +6929,38 @@ const PLANTILLAS = {
     m: { tablero: { tension: '600 V' }, alim: { tension: '600 V' }, general: { tipo: MCCB, polos: '3', regulable: 'SI', calibre: '125 A', icu: '25 kA', bobina: 'Parada de emergencia' },
       dif: { tiene: 'SI', tipo: 'Relé diferencial con toroide', cod: '50G', clase: 'Tipo A', I: '100 mA', T: '60 ms', regulable: 'SI' }, trafo: { tiene: 'NO' },
       trafoCtl: Object.assign({}, CTL_400, { relacion: '600/220 V', alimenta: 'Contactor, luz piloto, parada de emergencia' }), barra: { tension: '600 V' }, tp: { tiene: 'SI', desc: 'Barra de tierra' },
-      salidas: [SAL('Q1', 'motor', 'Guardamotor', '3', '63 A', { desc: 'Ventilador (partida directa)' })] } }
+      salidas: [SAL('Q1', 'motor', 'Guardamotor', '3', '63 A', { desc: 'Ventilador (partida directa)' })] } },
+  TGF: { icono: '🏭', desc: 'Tablero general de fuerza 600 V. General MCCB 630 A con relé 50G, bobina de disparo y parada de emergencia; salidas a tableros de fuerza y distribución; medición.',
+    m: { tablero: { tension: '600 V' }, alim: { tension: '600 V' }, general: { tipo: MCCB, polos: '3', regulable: 'SI', calibre: '630 A', icu: '50 kA', bobina: 'Bobina MX + parada de emergencia' },
+      dif: { tiene: 'SI', tipo: 'Relé diferencial con toroide', cod: '50G', clase: 'Tipo A', I: '300 mA', T: '100 ms', regulable: 'SI' }, trafo: { tiene: 'NO' },
+      trafoCtl: Object.assign({}, CTL_400, { relacion: '600/120 V' }), barra: { tension: '600 V' }, tp: { tiene: 'SI', desc: 'Barra Cu a malla de tierra' },
+      salidas: [SAL('Q1', 'tablero', MCCB, '3', '400 A', { desc: 'Alimentador TDF 600 V' }), SAL('Q2', 'tablero', MCCB, '3', '250 A', { desc: 'Alimentador TDF 600 V' }), SAL('Q3', 'tablero', MCCB, '3', '250 A', { desc: 'Alimentador CDD / TDF' }),
+        SAL('Q4', 'tablero', MCCB, '3', '160 A', { desc: 'Alimentador tablero' }), SAL('Q5', 'medicion', MCB, '3', '10 A', { curva: 'C', desc: 'Medición / analizador de red' }), SAL('Q6', 'reserva', MCCB, '3', '160 A', { desc: 'Reserva' })] } },
+  TDI: { icono: '📟', desc: 'Instrumentación 230 V. General bipolar con diferencial 30 mA; UPS / respaldo, instrumentos de campo, supresor de transientes y circuito de control.',
+    m: { tablero: { tension: '230 V' }, alim: { tension: '400-231 V' }, general: { tipo: MCB, polos: '2', regulable: 'NO', calibre: '40 A' },
+      dif: { tiene: 'SI', tipo: 'Interruptor diferencial (RCCB)', cod: 'ID', clase: 'Tipo A', I: '30 mA', T: 'Instantáneo', regulable: 'NO' }, trafo: { tiene: 'NO' }, trafoCtl: { tiene: 'NO' },
+      barra: { tension: '230 V' }, tp: { tiene: 'SI', desc: 'Barra de tierra de instrumentación' },
+      salidas: [SAL('Q1', 'ups', MCB, '2', '16 A', { curva: 'C', desc: 'UPS / respaldo de instrumentación' }), SAL('Q2', 'medicion', MCB, '1', '10 A', { curva: 'C', desc: 'Instrumentos de campo' }),
+        SAL('Q3', 'spd', MCB, '3', '20 A', { curva: 'C', desc: 'Supresor de transientes (SPD)' }), SAL('Q4', 'control', MCB, '1', '6 A', { curva: 'C', desc: 'Circuito de control' }), SAL('Q5', 'reserva', MCB, '1', '10 A', { curva: 'C', desc: 'Reserva' })] } },
+  TPB: { icono: '💧', desc: 'Partidor de bomba. General MCCB 600 V; guardamotor y contactor de la bomba; control con piloto, parada de emergencia y señal de nivel.',
+    m: { tablero: { tension: '600 V' }, alim: { tension: '600 V' }, general: { tipo: MCCB, polos: '3', regulable: 'SI', calibre: '125 A', icu: '25 kA', bobina: 'Parada de emergencia' },
+      dif: { tiene: 'SI', tipo: 'Relé diferencial con toroide', cod: '50G', clase: 'Tipo A', I: '100 mA', T: '60 ms', regulable: 'SI' }, trafo: { tiene: 'NO' },
+      trafoCtl: Object.assign({}, CTL_400, { relacion: '600/220 V', alimenta: 'Contactor, luz piloto, parada de emergencia, flotador / nivel' }), barra: { tension: '600 V' }, tp: { tiene: 'SI', desc: 'Barra de tierra' },
+      salidas: [SAL('Q1', 'bomba', 'Guardamotor', '3', '63 A', { desc: 'Bomba (partida directa)' }), SAL('Q2', 'control', MCB, '1', '6 A', { curva: 'C', desc: 'Circuito de control y nivel' })] } },
+  ECI: { icono: '🧯', desc: 'Equipo de protección de incendio (agente extintor). General tripolar 400-231 V; central de detección y activación, respaldo de baterías y alarma.',
+    m: { tablero: { tension: '400-231 V' }, alim: { tension: '400 V' }, general: { tipo: MCB, polos: '3', regulable: 'NO', calibre: '32 A' },
+      dif: { tiene: 'SI', tipo: 'Interruptor diferencial (RCCB)', cod: 'ID', clase: 'Tipo A', I: '30 mA', T: 'Instantáneo', regulable: 'NO' }, trafo: { tiene: 'NO' }, trafoCtl: { tiene: 'NO' },
+      barra: { tension: '400-231 V' }, tp: { tiene: 'SI', desc: 'Barra de tierra' },
+      salidas: [SAL('Q1', 'control', MCB, '1', '10 A', { curva: 'C', desc: 'Central de detección y activación del agente extintor' }), SAL('Q2', 'ups', MCB, '1', '10 A', { curva: 'C', desc: 'Cargador / respaldo de baterías' }),
+        SAL('Q3', 'ilum', MCB, '1', '6 A', { curva: 'C', desc: 'Alarma (sirena / baliza)' })] } },
+  PCI: { icono: '🚨', desc: 'Panel contra incendio 230 V. General bipolar; central de alarma, fuente con respaldo de baterías, sirenas y estrobos.',
+    m: { tablero: { tension: '230 V' }, alim: { tension: '400-231 V' }, general: { tipo: MCB, polos: '2', regulable: 'NO', calibre: '25 A' },
+      dif: { tiene: 'SI', tipo: 'Interruptor diferencial (RCCB)', cod: 'ID', clase: 'Tipo A', I: '30 mA', T: 'Instantáneo', regulable: 'NO' }, trafo: { tiene: 'NO' }, trafoCtl: { tiene: 'NO' },
+      barra: { tension: '230 V' }, tp: { tiene: 'SI', desc: 'Barra de tierra' },
+      salidas: [SAL('Q1', 'control', MCB, '1', '10 A', { curva: 'C', desc: 'Central de alarma' }), SAL('Q2', 'ups', MCB, '1', '10 A', { curva: 'C', desc: 'Fuente y respaldo de baterías' }),
+        SAL('Q3', 'ilum', MCB, '1', '6 A', { curva: 'C', desc: 'Sirenas y estrobos' }), SAL('Q4', 'reserva', MCB, '1', '10 A', { curva: 'C', desc: 'Reserva' })] } }
 };
+PLANTILLAS.TBT = Object.assign({}, PLANTILLAS.CDD, { desc: 'Transformador de baja tensión (centro de distribución). ' + PLANTILLAS.CDD.desc });
 const clavePlantilla = (t) => { const tp = tipoPorNombre(t.tipo); return !tp ? '' : PLANTILLAS[tp.key] ? tp.key : PLANTILLAS[PLANT_ALIAS[tp.key]] ? PLANT_ALIAS[tp.key] : ''; };
 // Aplica el esquema estándar: conserva lo registrado en terreno (origen, punto de bloqueo, cable) y marca lo precargado como sugerido
 function aplicarPlantilla(m, key, sug) {
@@ -6953,7 +6983,7 @@ function aplicarPlantilla(m, key, sug) {
 // ===== Esquema estándar de la ALIMENTACIÓN AGUAS ARRIBA (PB-1) por tipo de tablero =====
 // Referencia para confeccionar más rápido: dispositivo típico en el origen (se dimensiona igual que el general del tablero), su bloqueo
 // y el cable. Son valores de partida: se cargan en amarillo hasta confirmarlos con la placa del tablero de origen.
-const CABLE_POR_CALIBRE = { '32': '3x6+T mm²', '63': '3x16+1x10 mm²', '125': '3x35+1x16 mm²', '160': '3x50+1x25 mm²', '250': '3x95+1x50 mm²', '400': '3x185+1x95 mm²', '630': '3x240+1x120 mm²' };
+const CABLE_POR_CALIBRE = { '25': '3x6+T mm²', '40': '3x10+T mm²', '32': '3x6+T mm²', '63': '3x16+1x10 mm²', '125': '3x35+1x16 mm²', '160': '3x50+1x25 mm²', '250': '3x95+1x50 mm²', '400': '3x185+1x95 mm²', '630': '3x240+1x120 mm²' };
 const ALIM_STD = {
   TDF600: { origen: 'CDD / CCDD 600 V · salida de alimentador', tension: '600 V', tipoProt: MCCB, polos: '3', calibre: '400 A', icu: '36 kA', acc: 'Bobina MX' },
   TDF400: { origen: 'CCDD 400 V / secundario del transformador T1 · salida de alimentador', tension: '400 V', tipoProt: MCCB, polos: '3', calibre: '250 A', icu: '25 kA', acc: 'Bobina MX' },
@@ -6962,7 +6992,13 @@ const ALIM_STD = {
   TEJ:    { origen: 'TDF 600 V / CDD · salida de alimentador', tension: '600 V', tipoProt: MCCB, polos: '3', calibre: '250 A', icu: '36 kA', acc: 'Bobina MX' },
   TSM:    { origen: 'TDF 400 V · salida de alimentador', tension: '400 V', tipoProt: MCB, polos: '4', calibre: '63 A', icu: '', acc: '' },
   TDFYC:  { origen: 'CCDD 400 V · salida de alimentador', tension: '400 V', tipoProt: MCCB, polos: '3', calibre: '160 A', icu: '25 kA', acc: 'Bobina MX' },
-  TPV:    { origen: 'TDF 600 V / CDD · salida de alimentador', tension: '600 V', tipoProt: MCCB, polos: '3', calibre: '125 A', icu: '25 kA', acc: '' }
+  TPV:    { origen: 'TDF 600 V / CDD · salida de alimentador', tension: '600 V', tipoProt: MCCB, polos: '3', calibre: '125 A', icu: '25 kA', acc: '' },
+  TGF:    { origen: 'Subestación / CDD · interruptor de cabecera 600 V', tension: '600 V', tipoProt: MCCB, polos: '3', calibre: '630 A', icu: '50 kA', acc: 'Bobina MX' },
+  TBT:    { origen: 'Subestación / alimentador 600 V · interruptor de cabecera', tension: '600 V', tipoProt: MCCB, polos: '3', calibre: '630 A', icu: '50 kA', acc: 'Bobina MX' },
+  TDI:    { origen: 'TSM / TDA 400-231 V · salida monofásica', tension: '230 V', tipoProt: MCB, polos: '2', calibre: '40 A', icu: '', acc: '' },
+  TPB:    { origen: 'TDF 600 V / CDD · salida de alimentador', tension: '600 V', tipoProt: MCCB, polos: '3', calibre: '125 A', icu: '25 kA', acc: '' },
+  ECI:    { origen: 'TDA / TSM 400-231 V · salida de alimentador', tension: '400 V', tipoProt: MCB, polos: '3', calibre: '32 A', icu: '', acc: '' },
+  PCI:    { origen: 'TDA / TSM 400-231 V · salida monofásica', tension: '230 V', tipoProt: MCB, polos: '2', calibre: '25 A', icu: '', acc: '' }
 };
 const claveAlimStd = (m, t) => { const k = m.plantilla || (typeof clavePlantilla === 'function' ? clavePlantilla(t) : ''); return ALIM_STD[k] ? k : ''; };
 function alimStdAplicar(m, key, sug, pisar) {
