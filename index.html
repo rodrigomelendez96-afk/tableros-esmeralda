@@ -1155,6 +1155,11 @@
       <button type="button" data-tab="MANT">🔧 Mantenciones</button>
       <button type="button" data-tab="INSP">🔍 Inspecciones</button>
     </div>
+    <div class="card" id="card-buscar">
+      <h3 id="bus-titulo">Buscar tablero</h3>
+      <input id="buscar" type="search" placeholder="Buscar ID, TAG GOM o ubicación">
+      <p class="nota-bus" id="nota-bus"></p>
+    </div>
     <div class="sectores" id="sectores"></div>
     <div class="card" id="card-alertas" hidden>
       <h3 id="al-titulo">Alertas</h3>
@@ -1162,9 +1167,6 @@
       <ul class="lista" id="lista-alertas"></ul>
     </div>
     <div class="card">
-      <h3 id="bus-titulo">Buscar tablero</h3>
-      <input id="buscar" type="search" placeholder="Buscar ID, TAG GOM o ubicación">
-      <p class="nota-bus" id="nota-bus"></p>
       <ul class="lista" id="lista-tab"></ul>
       <p class="muted" id="cache-info" style="margin-top:10px"></p>
     </div>
@@ -1665,7 +1667,7 @@ const CONFIG = {
 };
 
 // Versión visible al pie de la pantalla de inicio (sirve para confirmar que el teléfono tiene la última)
-const VERSION_APP = 'v66 · 30-11-2026';
+const VERSION_APP = 'v67 · 30-11-2026';
 const NIVELES = ['SNV', 'Producción', 'Acarreo', 'Hundimiento', 'UCL'];
 const NIVEL_ETQ = { SNV: 'SNV · Sub nivel ventilación', UCL: 'UCL' };
 const EMPRESA = 'GEOVITA';
@@ -4916,9 +4918,9 @@ function construirUni(m, cx = {}) {
   let y = 32;
   const cajaAR = otra ? 160 : 240;
   // Alimentación aguas arriba (con la composición de circuitos del tablero de origen, si se indicó)
-  const CO = circuitosOrigen(m), dy0 = CO.n > 1 ? 26 : 0;
+  const CO = circuitosOrigen(m), dy0 = CO.n > 1 ? 33 : 0;
   const oD = a.dif || {}, oT = a.trafo || {}, oC = a.trafoCtl || {};
-  const hD = siUni(oD.tiene) ? 12 : 0, hT = siUni(oT.tiene) ? 21 : 0, hC = siUni(oC.tiene) ? 25 : 0, ex = hD + hT + hC, dy = dy0 + ex;
+  const oG = a.general || {}, hG = siUni(oG.tiene) ? 18 : 0, zsB = [], hD = siUni(oD.tiene) ? 12 : 0, hT = siUni(oT.tiene) ? 21 : 0, hC = siUni(oC.tiene) ? 25 : 0, ex = hG + hD + hT + hC, dy = dy0 + ex;
   L.rect(20, y, cajaAR - 20, 40 + dy, { dash: 1, w: 0.3 });
   L.texto(23, y + 4.6, 'ALIMENTACIÓN AGUAS ARRIBA' + (CO.n > 1 ? ` · TABLERO DE ORIGEN CON ${CO.n} CIRCUITOS` : ''), { pt: 5.8, b: 1, c: UC.GR });
   L.texto(23, y + 9.4, recortar(origenUni(m), Math.max(40, X - 46 - 23), 8.2, true), { pt: 8.2, b: 1 });
@@ -4936,6 +4938,11 @@ function construirUni(m, cx = {}) {
   // y transformador de control (derivación lateral), todos antes de la barra. Dibuja desde yo y devuelve dónde termina.
   const bandaOrigen = (xc0, yo) => {
     const anch = cajaAR - xc0 - 9;
+    if (hG) {   // interruptor general del origen, con el mismo formato que el del tablero
+      simInterruptor(L, xc0, yo);
+      lineasInfo(L, xc0 + 6, yo + 3.5, [[(oG.equipo || 'Q0') + ' Interruptor general (origen)', 1], [marcaModelo(oG)], [ajustes(oG)], [oG.bobina || '']], anch);
+      zsB.push([xc0 - 14, yo, 14 + Math.max(40, anch), hG, 'alimg']); yo += hG;
+    }
     if (hD) {
       L.circ(xc0, yo + 6, 1.7, { w: 0.35, c: '#0077A8' }); L.circ(xc0 - 13, yo + 6, 3.4, { w: 0.35, c: '#0077A8' });
       L.linea(xc0 - 9.6, yo + 6, xc0 - 1.7, yo + 6, { w: 0.3, c: '#0077A8' });
@@ -4965,10 +4972,11 @@ function construirUni(m, cx = {}) {
     // Barra del tablero de origen con sus circuitos hacia abajo, dibujada igual que la barra y salidas de un tablero (interruptor, carga,
     // identificación, corriente y descripción). El circuito que alimenta este tablero lleva el PB-1 y sigue hacia abajo.
     const p = CO.pos, izq = p, der = CO.n - 1 - p, yb0 = y + 17 + ex;
-    let sp = Math.min(23, izq ? (X - 30) / izq : 99, der ? (cajaAR - 8 - X) / der : 99); sp = Math.max(2.4, sp);
-    const xs = CO.lista.map((c, k) => X + (k - p) * sp), xa = Math.min(...xs) - 4, xb = Math.max(...xs) + 4, xm = (xa + xb) / 2;
+    let sp = Math.min(23, izq ? (X - 30) / izq : 99, der ? (cajaAR - 8 - X) / (der + 0.8) : 99); sp = Math.max(2.4, sp);
+    const gap = der ? 0.8 * sp : 0;   // espacio a la derecha del circuito que alimenta, para sus textos
+    const xs = CO.lista.map((c, k) => X + (k - p) * sp + (k > p ? gap : 0)), xa = Math.min(...xs) - 4, xb = Math.max(...xs) + 4, xm = (xa + xb) / 2;
     zona(20, y, cajaAR - 20, 40 + dy, 'alim');
-    if (ex) { const yf = bandaOrigen(xm, y + 12); L.linea(xm, y + 11.5, xm, yf, { w: 0.4 }); L.linea(xm, yf, xm, yb0, { w: 0.4 }); zona(20, y + 11, cajaAR - 20, yf - y - 9, 'alimdt'); }
+    if (ex) { const yf = bandaOrigen(xm, y + 12); L.linea(xm, y + 11.5, xm, yf, { w: 0.4 }); L.linea(xm, yf, xm, yb0, { w: 0.4 }); zona(20, y + 11, cajaAR - 20, yf - y - 9, 'alimdt'); zsB.forEach(z => zona(...z)); }
     else L.linea(xm, y + 11.5, xm, yb0, { w: 0.4 });
     L.linea(xa, yb0, xb, yb0, { w: 1.1 });
     L.texto(Math.max(xa, 23), yb0 - 1.6, recortar('Barra ' + (a.barraTension || a.tension || ''), 60, 5.4), { pt: 5.4, c: UC.GR });
@@ -4980,7 +4988,7 @@ function construirUni(m, cx = {}) {
       if (esta) {
         zona(xi - 12, yb0 + 2, 13, 13, 'pb1'); simPB(L, xi - 7, yb0 + 8.6, 6.4, 'PB-1'); L.linea(xi - 4.4, yb0 + 6.9, xi - 1.4, yb0 + 6.9, { c: UC.R, w: 0.35 }); L.poli([[xi - 0.7, yb0 + 6.9], [xi - 1.9, yb0 + 6.3], [xi - 1.9, yb0 + 7.5]], { c: UC.R, w: 0.15, fill: UC.R });
         const t1 = (c.id || 'Circuito ' + (k + 1)), t2 = [c.polos ? c.polos + 'x' : '', c.in].join('') + (c.dif ? ' ' + difCorto(c) : '');
-        const wf = der ? Math.max(8, sp - 8) : Math.max(14, cajaAR - xi - 12);
+        const wf = der ? Math.max(8, gap + sp * 0.5 - 6) : Math.max(14, cajaAR - xi - 12);
         L.texto(xi + 3, yb0 + 22.6, recortar(t1, wf, 6.2, true), { pt: 6.2, b: 1 }); L.texto(xi + 3, yb0 + 25.5, recortar(t2, wf, 5.2), { pt: 5.2 });
         envolver((c.destino || 'Alimenta este tablero'), wf, 4.8, false, 3).forEach((l, j2) => L.texto(xi + 3, yb0 + 28.2 + j2 * 2.4, l, { pt: 4.8, c: UC.GR }));
         L.texto(xi + 3, yb0 + 37, recortar('› alimenta este tablero (circuito ' + (k + 1) + ' de ' + CO.n + ')', Math.max(20, cajaAR - xi - 12), 4.8, true), { pt: 4.8, b: 1, c: UC.R });
@@ -4998,13 +5006,12 @@ function construirUni(m, cx = {}) {
       } else if (k % 2 === 0) L.texto(xi, yb0 + 22.6, String(k + 1), { pt: 3.4, al: 'center', c: UC.GR });
     });
     // PB-1: datos del dispositivo (marca, modelo, ajustes y accesorios)
-    const infoD = [marcaModelo(a), ajustes(a), a.accesorios || ''].filter(Boolean).join(' · ');
-    if (infoD) lineasInfo(L, xs[p] + 3, yb0 + 41, [[infoD]], cajaAR - xs[p] - 9);
+    lineasInfo(L, xs[p] + 3, yb0 + 41, infoPB1.map((l, j) => j === 0 ? [(l[0] || 'Dispositivo PB-1') + ' · PB-1', 1] : l), cajaAR - xs[p] - 9);
     L.linea(xs[p], yb0 + 14.5, xs[p], y + 60 + dy, { w: 0.4 });
   } else { L.linea(X, y + 31, X, y + 60 + dy, { w: 0.4 }); const c0 = CO.lista[0]; if (c0 && c0.dif) { L.rect(X + 1.6, y + 33.5, 2.2, 2.2, { w: 0.2, c: '#0077A8' }); L.linea(X + 1.6, y + 35.7, X + 3.8, y + 33.5, { w: 0.16, c: '#0077A8' }); L.texto(X + 5, y + 35.4, recortar(difLargo(c0), cajaAR - X - 9, 5.2, true), { pt: 5.2, b: 1, c: '#0077A8' }); } }
   if (CO.n <= 1) {
     zona(20, y, cajaAR - 20, 40 + dy, 'alim');
-    if (ex) { const y0o = y + 41 + dy0, yf = bandaOrigen(X, y0o); L.linea(X, y0o - 2, X, yf, { w: 0.4 }); zona(20, y0o - 2, cajaAR - 20, yf - y0o + 2, 'alimdt'); }
+    if (ex) { const y0o = y + 41 + dy0, yf = bandaOrigen(X, y0o); L.linea(X, y0o - 2, X, yf, { w: 0.4 }); zona(20, y0o - 2, cajaAR - 20, yf - y0o + 2, 'alimdt'); zsB.forEach(z => zona(...z)); }
     zona(X - 50, y + 14, 48, 18, 'pb1');
   }
   // Cable
@@ -7082,27 +7089,48 @@ function alimStdAplicar(m, key, sug, pisar) {
   poner(cab, 'cable.seccion', 'seccion', CABLE_POR_CALIBRE[String(parseInt(S.calibre, 10))]);
   return n;
 }
-// Protección diferencial y transformadores del tablero de ORIGEN (aguas arriba), con la misma estructura que la sección 4 del tablero
-function htmlDifTrafoOrigen(m) {
-  const a = m.alim || {}, d = a.dif || {}, t = a.trafo || {}, c = a.trafoCtl || {}, K = 'alim.';
-  const TD = ['Relé diferencial con toroide', 'Bloque diferencial (Vigi)', 'Interruptor diferencial (RCCB)'];
-  return `<details class="ue-sec ue-orig-dt"${(d.tiene || t.tiene || c.tiene) ? ' open' : ''}><summary>2b · Protección diferencial y transformadores del origen</summary><div class="ue-g">
-    <p class="muted ancho" style="margin:4px 0">${esc(DIF_AYUDA)}</p>
+// ===== Formularios COMPARTIDOS por el tablero y por su origen (aguas arriba): mismos campos y mismo formato =====
+// K = '' para el tablero y 'alim.' para el tablero de origen.
+function htmlGeneralUni(K, o, nPB) {
+  return `${fUni(K + 'general.equipo', 'Identificación', { ph: 'Q0' })}
+    ${camposProt(K + 'general', o || {})}
+    ${fUni(K + 'general.bobina', 'Accesorios', { ph: 'Bobina MX, parada de emergencia', ancho: 1 })}
+    ${nPB ? fUni(K + 'general.tipoBloqueo', 'Tipo de bloqueo ' + nPB, { opciones: TIPOS_BLOQUEO, vacio: false, ancho: 1 }) : ''}`;
+}
+function htmlDifTrafoUni(K, m) {
+  const d = getP(m, K + 'dif') || {}, t = getP(m, K + 'trafo') || {}, c = getP(m, K + 'trafoCtl') || {};
+  return `<p class="muted ancho" style="margin:0 0 4px">${esc(DIF_AYUDA)}</p>
     ${segU(K + 'dif.tiene', '¿Tiene protección diferencial general?', SINO)}
-    ${d.tiene === 'SI' ? fUni(K + 'dif.tipo', 'Tipo', { opciones: TD }) + fUni(K + 'dif.cod', 'Código', { ph: '50G' }) + fUni(K + 'dif.marca', 'Marca', { lista: 'dl-marcas' }) + fUni(K + 'dif.modelo', 'Modelo', { ph: 'Vigirex RH99M' })
+    ${d.tiene === 'SI' ? `<datalist id="dl-dif${K ? '-o' : ''}">${((marcaCat(d.marca) || (d.marca ? {} : { dif: Object.values(CATALOGO).flatMap(x => x.dif || []) })).dif || []).map(x => `<option value="${esc(x)}">`).join('')}</datalist>`
+      + fUni(K + 'dif.tipo', 'Tipo', { opciones: ['Relé diferencial con toroide', 'Bloque diferencial (Vigi)', 'Interruptor diferencial (RCCB)'] }) + fUni(K + 'dif.cod', 'Código', { ph: '50G' })
+      + fUni(K + 'dif.marca', 'Marca', { lista: 'dl-marcas' }) + fUni(K + 'dif.modelo', 'Modelo', { lista: 'dl-dif' + (K ? '-o' : ''), ph: 'Vigirex RH99M' })
       + segU(K + 'dif.regulable', '¿Sensibilidad y tiempo regulables?', [['SI', 'Sí, regulable'], ['NO', 'No, fijo']])
-      + fUni(K + 'dif.clase', 'Tipo de diferencial', { opciones: DIF_CLASES }) + fUni(K + 'dif.I', 'Sensibilidad', { opciones: ['30 mA', '100 mA', '200 mA', '300 mA', '500 mA', '1 A', '3 A'] }) + fUni(K + 'dif.T', 'Tiempo', { opciones: ['Instantáneo', '60 ms', '100 ms', '300 ms', '500 ms', '1 s'] }) : ''}
+      + fUni(K + 'dif.clase', 'Tipo de diferencial', { opciones: DIF_CLASES, req: 1 }) + fUni(K + 'dif.I', 'Sensibilidad', { opciones: ['30 mA', '100 mA', '200 mA', '300 mA', '500 mA', '1 A', '3 A'] }) + fUni(K + 'dif.T', 'Tiempo', { opciones: ['Instantáneo', '30 ms', '60 ms', '150 ms', '250 ms', '310 ms', '500 ms', '1 s'] }) : ''}
     <h4 class="ancho" style="margin:16px 0 0">Transformador de potencia</h4>
     ${segU(K + 'trafo.tiene', '¿Tiene transformador o autotransformador de potencia?', SINO)}
-    ${t.tiene === 'SI' ? fUni(K + 'trafo.tipo', 'Tipo', { opciones: ['Autotransformador', 'Transformador', 'Transformador de aislación'] }) + fUni(K + 'trafo.kva', 'Potencia', { opciones: ['15 kVA', '30 kVA', '45 kVA', '75 kVA', '100 kVA', '150 kVA', '300 kVA', '500 kVA', '750 kVA', '1000 kVA'] }) + fUni(K + 'trafo.relacion', 'Relación', { ph: '6,6 kV / 600 V' }) + fUni(K + 'trafo.marca', 'Marca', { ph: '' }) : ''}
+    ${t.tiene === 'SI' ? fUni(K + 'trafo.tipo', 'Tipo', { opciones: ['Autotransformador', 'Transformador', 'Transformador de aislación'] }) + fUni(K + 'trafo.kva', 'Potencia', { opciones: ['15 kVA', '30 kVA', '45 kVA', '75 kVA', '100 kVA', '112,5 kVA', '150 kVA', '225 kVA', '250 kVA', '300 kVA', '500 kVA', '750 kVA', '1000 kVA'] }) + fUni(K + 'trafo.relacion', 'Relación', { opciones: ['600/400-231 V', '600/400 V', '600/380-220 V', '400/231 V', '380/220 V', '1000/400 V'] }) + fUni(K + 'trafo.grupo', 'Grupo de conexión', { opciones: ['Dy1', 'Dyn1', 'Dyn5', 'Dyn11', 'Yy0', 'Monofásico'] }) : ''}
     <h4 class="ancho" style="margin:16px 0 0">Transformador de control</h4>
     <p class="muted ancho" style="margin:2px 0 0">Transformador pequeño que alimenta el circuito de control: luces piloto, bobina de disparo, parada de emergencia, relés.</p>
     ${segU(K + 'trafoCtl.tiene', '¿Tiene transformador de control?', SINO)}
-    ${c.tiene === 'SI' ? fUni(K + 'trafoCtl.relacion', 'Relación', { opciones: ['400/120 V', '400/220 V', '600/120 V', '600/220 V', '380/24 V', '220/24 V'] }) + fUni(K + 'trafoCtl.va', 'Potencia', { opciones: ['50 VA', '100 VA', '160 VA', '250 VA', '400 VA', '630 VA', '1000 VA'] })
+    ${c.tiene === 'SI' ? fUni(K + 'trafoCtl.relacion', 'Relación', { opciones: ['400/120 V', '400/220 V', '600/120 V', '600/220 V', '380/24 V', '220/24 V'] }) + fUni(K + 'trafoCtl.va', 'Potencia', { opciones: ['50 VA', '100 VA', '150 VA', '250 VA', '500 VA', '1 kVA'] })
       + fUni(K + 'trafoCtl.prot', 'Protección', { opciones: ['Fusibles 2 A (prim.) + 2 A (sec.)', 'Fusibles 1 A', 'MCB 2P 2 A', 'MCB 2P 4 A'] }) + fUni(K + 'trafoCtl.marca', 'Marca', { ph: 'Schneider / Legrand' })
-      + fUni(K + 'trafoCtl.alimenta', 'Alimenta a', { ancho: 1, ph: 'Luces piloto, bobina MX, parada de emergencia' }) : ''}
+      + fUni(K + 'trafoCtl.alimenta', 'Alimenta a', { ancho: 1, ph: 'Luces piloto, bobina MX, parada de emergencia' }) : ''}`;
+}
+// Sección 2b: tablero de ORIGEN con las mismas secciones que el tablero (interruptor general, diferencial, transformadores y barra)
+function htmlOrigenCompletoUni(m) {
+  const a = m.alim || {}, g = a.general || {}, abre = g.tiene || (a.dif || {}).tiene || (a.trafo || {}).tiene || (a.trafoCtl || {}).tiene;
+  return `<details class="ue-sec ue-orig-dt"${abre ? ' open' : ''}><summary>2b · Tablero de origen: interruptor general, diferencial y transformadores</summary><div class="ue-g">
+    <p class="muted ancho" style="margin:0 0 4px">Mismos datos que el tablero (secciones 3 y 4), pero del tablero de origen. Se dibujan en el plano dentro del recuadro de alimentación aguas arriba.</p>
+    <h4 class="ancho" style="margin:4px 0 0">Interruptor general del origen</h4>
+    ${segU('alim.general.tiene', '¿Se registra el interruptor general del origen?', SINO)}
+    ${g.tiene === 'SI' ? htmlGeneralUni('alim.', g, '') : ''}
+    <h4 class="ancho" style="margin:16px 0 0">Protección diferencial</h4>
+    ${htmlDifTrafoUni('alim.', m)}
+    <h4 class="ancho" style="margin:16px 0 0">Barra</h4>
+    ${fUni('alim.barraTension', 'Tensión de barra del origen', { opciones: TENSIONES })}
   </div></details>`;
 }
+const htmlDifTrafoOrigen = htmlOrigenCompletoUni;
 function htmlEsquemaAlim(m) {
   const key = claveAlimStd(m, UE.t), S = ALIM_STD[key]; if (!S) return `<p class="muted ancho" style="margin:0">Este tipo de tablero no tiene un esquema estándar de alimentación: completa los datos con la placa del origen.</p>`;
   const tp = (TIPOS.find(x => x.key === key) || {}).nombre || key, cab = CABLE_POR_CALIBRE[String(parseInt(S.calibre, 10))] || '';
@@ -7306,6 +7334,9 @@ function esquemaOrigen(key) {
   if (ten) { a.tension = ten; a.barraTension = ten; UE.sug.add('alim.tension'); }
   // diferencial y transformadores del origen: se reemplazan por los del tipo elegido (no se mezclan con los del tipo anterior)
   const dG = bajaT ? (P.m.sec.dif || {}) : (P.m.dif || {}), tG = P.m.trafo || {}, cG = bajaT ? { tiene: 'NO' } : (P.m.trafoCtl || {});
+  const gG = bajaT ? (P.m.sec.general || {}) : (P.m.general || {});
+  a.general = Object.assign({ tiene: 'SI', equipo: bajaT ? 'Q0-B' : 'Q0' }, gG); delete a.general.tipoBloqueo;
+  Object.keys(a.general).forEach(f => { if (a.general[f]) UE.sug.add(`alim.general.${f}`); });
   a.dif = Object.assign({}, dG); a.trafo = bajaT ? Object.assign({}, tG) : { tiene: 'NO' }; a.trafoCtl = Object.assign({}, cG);
   [['dif', a.dif], ['trafo', a.trafo], ['trafoCtl', a.trafoCtl]].forEach(([g, o]) => Object.keys(o).forEach(f => { if (o[f]) UE.sug.add(`alim.${g}.${f}`); }));
   ['tipoProt', 'marca', 'modelo', 'polos', 'calibre', 'curva', 'equipo', 'icu', 'isd', 'in'].forEach(f => { a[f] = ''; });   // PB-1: se vuelve a derivar del circuito
@@ -7374,6 +7405,8 @@ function cargarDesdeOrigen(m, id, pisar) {
     lista.slice(0, 48).forEach((s, k) => { ['id', 'carga', 'tipo', 'in', 'polos', 'curva', 'dif', 'difTipo', 'difDisp', 'marca', 'modelo', 'cable', 'kw'].forEach(c => poner(`alim.circs.${k}.${c}`, s[c])); if (k !== i) { poner(`alim.circs.${k}.destino`, s.desc || s.destino); poner(`alim.circs.${k}.destinoId`, s.destinoId); } });
   }
   [['dif', ['tiene', 'tipo', 'cod', 'clase', 'I', 'T', 'regulable', 'marca', 'modelo']], ['trafo', ['tiene', 'tipo', 'kva', 'relacion', 'marca']], ['trafoCtl', ['tiene', 'relacion', 'va', 'prot', 'marca', 'alimenta']]].forEach(([g, cs]) => { const sg = o[g]; if (sg && sg.tiene) cs.forEach(f => poner(`alim.${g}.${f}`, sg[f])); });
+  { const gg = (o.sec && lista === o.sec.salidas) ? (o.sec.general || {}) : (o.general || {});
+    if (gg.tipo || gg.calibre || gg.equipo) { poner('alim.general.tiene', 'SI'); ['equipo', 'tipo', 'marca', 'modelo', 'polos', 'calibre', 'in', 'isd', 'curva', 'icu', 'regulable', 'disparo', 'bobina'].forEach(c => poner('alim.general.' + c, gg[c])); } }
   if (i >= 0) {
     const s = lista[i];
     poner('alim.posicion', String(i + 1));
@@ -7468,27 +7501,9 @@ function htmlEditorUni() {
     <datalist id="dl-cables">${['3x2,5+T mm²', '3x4+T mm²', '3x6+T mm²', '3x10+T mm²', '3x16+1x10 mm²', '3x25+1x16 mm²', '3x35+1x16 mm²', '3x50+1x25 mm²', '3x70+1x35 mm²', '3x95+1x50 mm²', '3x120+1x70 mm²', '3x150+1x95 mm²', '3x185+1x95 mm²', '3x240+1x120 mm²'].map(x => `<option value="${x}">`).join('')}</datalist></div></details>
   ${UE.sinRef ? '' : htmlDifTrafoOrigen(m)}
   <details class="ue-sec" open><summary>3 · Interruptor general (PB-2)</summary><div class="ue-g">
-    ${fUni('general.equipo', 'Identificación', { ph: 'Q0' })}
-    ${camposProt('general', m.general)}
-    ${fUni('general.bobina', 'Accesorios', { ph: 'Bobina MX, parada de emergencia', ancho: 1 })}
-    ${fUni('general.tipoBloqueo', 'Tipo de bloqueo PB-2', { opciones: TIPOS_BLOQUEO, vacio: false, ancho: 1 })}</div></details>
+    ${htmlGeneralUni('', m.general, 'PB-2')}</div></details>
   <details class="ue-sec"><summary>4 · Protección diferencial y transformadores</summary><div class="ue-g">
-    <p class="muted ancho" style="margin:0 0 4px">${esc(DIF_AYUDA)}</p>
-    ${segU('dif.tiene', '¿Tiene protección diferencial general?', SINO)}
-    ${m.dif.tiene === 'SI' ? `<datalist id="dl-dif">${((marcaCat(m.dif.marca) || (m.dif.marca ? {} : { dif: Object.values(CATALOGO).flatMap(x => x.dif || []) })).dif || []).map(x => `<option value="${esc(x)}">`).join('')}</datalist>`
-      + fUni('dif.tipo', 'Tipo', { opciones: ['Relé diferencial con toroide', 'Bloque diferencial (Vigi)', 'Interruptor diferencial (RCCB)'] }) + fUni('dif.cod', 'Código', { ph: '50G' })
-      + fUni('dif.marca', 'Marca', { lista: 'dl-marcas' }) + fUni('dif.modelo', 'Modelo', { lista: 'dl-dif', ph: 'Vigirex RH99M' })
-      + segU('dif.regulable', '¿Sensibilidad y tiempo regulables?', [['SI', 'Sí, regulable'], ['NO', 'No, fijo']])
-      + fUni('dif.clase', 'Tipo de diferencial', { opciones: DIF_CLASES, req: 1 }) + fUni('dif.I', 'Sensibilidad', { opciones: ['30 mA', '100 mA', '200 mA', '300 mA', '500 mA', '1 A', '3 A'] }) + fUni('dif.T', 'Tiempo', { opciones: ['Instantáneo', '30 ms', '60 ms', '150 ms', '250 ms', '310 ms', '500 ms', '1 s'] }) : ''}
-    <h4 class="ancho" style="margin:16px 0 0">Transformador de potencia</h4>
-    ${segU('trafo.tiene', '¿Tiene transformador o autotransformador de potencia?', SINO)}
-    ${m.trafo.tiene === 'SI' ? fUni('trafo.tipo', 'Tipo', { opciones: ['Autotransformador', 'Transformador', 'Transformador de aislación'] }) + fUni('trafo.kva', 'Potencia', { opciones: ['15 kVA', '30 kVA', '45 kVA', '75 kVA', '100 kVA', '112,5 kVA', '150 kVA', '225 kVA', '250 kVA', '300 kVA', '500 kVA', '750 kVA', '1000 kVA'] }) + fUni('trafo.relacion', 'Relación', { opciones: ['600/400-231 V', '600/400 V', '600/380-220 V', '400/231 V', '380/220 V', '1000/400 V'] }) + fUni('trafo.grupo', 'Grupo de conexión', { opciones: ['Dy1', 'Dyn1', 'Dyn5', 'Dyn11', 'Yy0', 'Monofásico'] }) : ''}
-    <h4 class="ancho" style="margin:16px 0 0">Transformador de control</h4>
-    <p class="muted ancho" style="margin:2px 0 0">Transformador pequeño que alimenta el circuito de control: luces piloto, bobina de disparo, parada de emergencia, relés.</p>
-    ${segU('trafoCtl.tiene', '¿Tiene transformador de control?', SINO)}
-    ${(m.trafoCtl || {}).tiene === 'SI' ? fUni('trafoCtl.relacion', 'Relación', { opciones: ['400/120 V', '400/220 V', '600/120 V', '600/220 V', '380/24 V', '220/24 V'] }) + fUni('trafoCtl.va', 'Potencia', { opciones: ['50 VA', '100 VA', '150 VA', '250 VA', '500 VA', '1 kVA'] })
-      + fUni('trafoCtl.prot', 'Protección', { opciones: ['Fusibles 2 A (prim.) + 2 A (sec.)', 'Fusibles 1 A', 'MCB 2P 2 A', 'MCB 2P 4 A'] }) + fUni('trafoCtl.marca', 'Marca', { ph: 'Schneider / Legrand' })
-      + fUni('trafoCtl.alimenta', 'Alimenta a', { ancho: 1, ph: 'Luces piloto, bobina MX, parada de emergencia' }) : ''}
+    ${htmlDifTrafoUni('', m)}
   </div></details>
   <details class="ue-sec" open><summary>5 · Barra y salidas (${(m.salidas || []).length})</summary>
     <div class="ue-g">${fUni('barra.tension', 'Tensión de barra', { opciones: TENSIONES })}</div>${sal}
@@ -7678,7 +7693,7 @@ $('#ue-form').addEventListener('click', (e) => {
 const modeloLimpio = () => { const m = JSON.parse(JSON.stringify(UE.m)); m._sug = [...UE.sug]; m.descRev = $('#ue-descrev').value.trim(); return m; };
 $('#ue-descrev').addEventListener('input', () => { if (UE) { UE.m.descRev = $('#ue-descrev').value.trim(); guardarLocalUni(); actualizarUni(true); } });
 // Tocar un componente del diagrama abre sus datos en el formulario
-const SEC_ZONA = { tablero: '1', alim: '2', alimdt: '2b', alimc: '2', pb1: '2', pb2: '3', general: '3', dif: '4', trafo: '4', trafoCtl: '4', salida: '5', sec: '5b', secsal: '5b', tp: '6', otra: '7', pb: '8' };
+const SEC_ZONA = { tablero: '1', alim: '2', alimdt: '2b', alimg: '2b', alimc: '2', pb1: '2', pb2: '3', general: '3', dif: '4', trafo: '4', trafoCtl: '4', salida: '5', sec: '5b', secsal: '5b', tp: '6', otra: '7', pb: '8' };
 // Teléfono: una cosa a la vez (Datos o Plano) para que la pantalla no salte al editar
 const esMovil = () => matchMedia('(max-width: 899px)').matches;
 const altoCabecera = () => { const h = document.querySelector('header'); if (h) document.documentElement.style.setProperty('--hdr', h.offsetHeight + 'px'); };
@@ -7698,7 +7713,7 @@ vistaMovil();
 const GUIA_PASOS = {
   '1': ['¿Qué tablero es?', 'Confirma el nombre, la tensión y las fases. Normalmente ya viene completo desde la ficha del tablero.', ['tablero']],
   '2': ['¿De dónde llega la energía? (PB-1)', 'Elige el tablero o CCDD de origen y el interruptor que alimenta a este tablero: es el primer punto de bloqueo. Si el origen tiene varios circuitos, indica cuál es el de este tablero.', ['alim', 'alimc', 'pb1']],
-  '2b': ['Diferencial y transformadores del origen', 'Responde Sí o No sobre el tablero de origen: protección diferencial, transformador de potencia y transformador de control. Se dibujan en el plano, dentro del recuadro de alimentación aguas arriba.', ['alimdt']],
+  '2b': ['Tablero de origen: general, diferencial y transformadores', 'Mismos datos que el tablero (pasos 3 y 4), pero del tablero de origen: interruptor general, protección diferencial, transformadores y tensión de barra. Se dibujan en el plano dentro del recuadro de alimentación aguas arriba.', ['alimdt', 'alimg']],
   '3': ['Interruptor general (PB-2)', 'Es el interruptor que corta todo el tablero. Copia los datos de su placa: marca, modelo y calibre. Si no sabes un dato, elige "Otro (escribir)".', ['general', 'pb2']],
   '4': ['Diferencial y transformadores', 'Responde Sí o No. Si hay protección diferencial, indica su sensibilidad y su tipo (A, AC, B…). Lo mismo con transformadores dentro del tablero.', ['dif', 'trafo', 'trafoCtl']],
   '5': ['Salidas del tablero', 'Una fila por cada interruptor de salida: qué alimenta y su corriente. Para enchufes iguales usa "Agregar varias iguales".', ['salida']],
@@ -7783,6 +7798,7 @@ function irAZonaUni(z, raiz = '#ue-form') {
   else if (k === 'alimc' && i != null) destino = det.querySelectorAll('.ue-sal')[+i] || det;
   else if (k === 'pb1') destino = (det.querySelector('[data-k="alim.equipo"]') || det.querySelector('[data-k="alim.tipoBloqueo"]') || det).closest('.ue-f') || det;
   else if (k === 'pb2') destino = (det.querySelector('[data-k="general.equipo"]') || det.querySelector('[data-k="general.tipoBloqueo"]') || det).closest('.ue-f') || det;
+  else if (k === 'alimg') destino = (det.querySelector('[data-k="alim.general.equipo"]') || det.querySelector('[data-seg="alim.general.tiene"]') || det).closest('.ue-f') || det;
   else if (k === 'alimdt') destino = det.querySelector('[data-seg="alim.dif.tiene"]') || det;
   else if (k === 'dif' || k === 'trafo' || k === 'trafoCtl') destino = det.querySelector(`[data-seg="${k}.tiene"]`) || det;
   destino.scrollIntoView({ behavior: esMovil() ? 'auto' : 'smooth', block: 'start' });
