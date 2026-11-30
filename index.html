@@ -1665,7 +1665,7 @@ const CONFIG = {
 };
 
 // Versión visible al pie de la pantalla de inicio (sirve para confirmar que el teléfono tiene la última)
-const VERSION_APP = 'v62 · 30-11-2026';
+const VERSION_APP = 'v63 · 30-11-2026';
 const NIVELES = ['SNV', 'Producción', 'Acarreo', 'Hundimiento', 'UCL'];
 const NIVEL_ETQ = { SNV: 'SNV · Sub nivel ventilación', UCL: 'UCL' };
 const EMPRESA = 'GEOVITA';
@@ -4917,15 +4917,46 @@ function construirUni(m, cx = {}) {
     lineasInfo(L, X + 6, y + 18.5, infoPB1, cajaAR - X - 9);
     simBloqueo(L, 'PB-1', X - 40, ym1, X - 4.6);
   }
+  // Diferencial y transformadores del tablero de ORIGEN, en el mismo orden que en un tablero: protección diferencial, transformador de potencia
+  // y transformador de control (derivación lateral), todos antes de la barra. Dibuja desde yo y devuelve dónde termina.
+  const bandaOrigen = (xc0, yo) => {
+    const anch = cajaAR - xc0 - 9;
+    if (hD) {
+      L.circ(xc0, yo + 6, 1.7, { w: 0.35, c: '#0077A8' }); L.circ(xc0 - 13, yo + 6, 3.4, { w: 0.35, c: '#0077A8' });
+      L.linea(xc0 - 9.6, yo + 6, xc0 - 1.7, yo + 6, { w: 0.3, c: '#0077A8' });
+      L.texto(xc0 - 13, yo + 7, recortar(oD.cod || '50G', 6, 4.6, true), { pt: 4.6, b: 1, al: 'center', c: '#0077A8' });
+      lineasInfo(L, xc0 + 6, yo + 5, [[(oD.tipo || 'Protección diferencial') + ' (origen)', 1], [[oD.I ? 'I = ' + oD.I : '', oD.T ? 'T = ' + oD.T : '', oD.clase || ''].filter(Boolean).join(' · ')]], anch);
+      yo += hD;
+    }
+    if (hT) {   // en serie, igual que en un tablero
+      L.linea(xc0, yo, xc0, yo + 2, { w: 0.4 }); L.circ(xc0, yo + 7, 5, { w: 0.4 }); L.circ(xc0, yo + 13.5, 5, { w: 0.4 }); L.linea(xc0, yo + 18.5, xc0, yo + 21, { w: 0.4 });
+      lineasInfo(L, xc0 + 8, yo + 9, [[[oT.tipo || 'Transformador', oT.kva].filter(Boolean).join(' ') + ' (origen)', 1], [[oT.relacion, oT.marca].filter(Boolean).join(' · ')]], cajaAR - xc0 - 17);
+      yo += hT;
+    }
+    if (hC) {
+      const xc = xc0 - 28;
+      L.linea(xc0, yo + 3, xc, yo + 3, { w: 0.3, dash: 1 }); L.circ(xc0, yo + 3, 0.6, { w: 0.3, fill: UC.N });
+      L.linea(xc, yo + 3, xc, yo + 5, { w: 0.3 }); L.rect(xc - 1.2, yo + 5, 2.4, 5, { w: 0.3 }); L.linea(xc, yo + 10, xc, yo + 11.5, { w: 0.3 });
+      L.circ(xc, yo + 14, 2.5, { w: 0.3 }); L.circ(xc, yo + 18, 2.5, { w: 0.3 }); L.linea(xc, yo + 20.5, xc, yo + 23, { w: 0.3 });
+      L.poli([[xc, yo + 24.2], [xc - 0.8, yo + 22.6], [xc + 0.8, yo + 22.6]], { w: 0.2, fill: UC.N });
+      const anchoT = Math.max(22, xc - 26);
+      const lin = [['TC origen · Transf. de control', 1], [[oC.relacion, oC.va].filter(Boolean).join(' · ')], [oC.prot ? 'Protección: ' + oC.prot : '']].concat(envolver('Alimenta: ' + (oC.alimenta || 'circuito de control'), anchoT, 5.2, false, 2).map(l => [l]));
+      let yt = yo + 6; lin.filter(l => l[0]).forEach(([t2, b]) => { L.texto(xc - 3, yt, recortar(t2, anchoT, b ? 5.6 : 5.2, !!b), { pt: b ? 5.6 : 5.2, b, al: 'right' }); yt += 2.8; });
+      yo += hC;
+    }
+    return yo;
+  };
   if (CO.n > 1) {
     // Barra del tablero de origen con sus circuitos hacia abajo, dibujada igual que la barra y salidas de un tablero (interruptor, carga,
     // identificación, corriente y descripción). El circuito que alimenta este tablero lleva el PB-1 y sigue hacia abajo.
-    const p = CO.pos, izq = p, der = CO.n - 1 - p, yb0 = y + 17;
+    const p = CO.pos, izq = p, der = CO.n - 1 - p, yb0 = y + 17 + ex;
     let sp = Math.min(23, izq ? (X - 30) / izq : 99, der ? (cajaAR - 8 - X) / der : 99); sp = Math.max(2.4, sp);
     const xs = CO.lista.map((c, k) => X + (k - p) * sp), xa = Math.min(...xs) - 4, xb = Math.max(...xs) + 4, xm = (xa + xb) / 2;
-    L.linea(xm, y + 11.5, xm, yb0, { w: 0.4 });
+    if (ex) { const yf = bandaOrigen(xm, y + 12); L.linea(xm, y + 11.5, xm, yf, { w: 0.4 }); L.linea(xm, yf, xm, yb0, { w: 0.4 }); zona(20, y + 11, cajaAR - 20, yf - y - 9, 'alimdt'); }
+    else L.linea(xm, y + 11.5, xm, yb0, { w: 0.4 });
+    zona(20, y, cajaAR - 20, 40 + dy, 'alim');
     L.linea(xa, yb0, xb, yb0, { w: 1.1 });
-    L.texto(xa, yb0 - 1.6, recortar('Barra ' + (a.barraTension || a.tension || ''), 60, 5.4), { pt: 5.4, c: UC.GR });
+    L.texto(Math.max(xa, 23), yb0 - 1.6, recortar('Barra ' + (a.barraTension || a.tension || ''), 60, 5.4), { pt: 5.4, c: UC.GR });
     CO.lista.forEach((c, k) => {
       const xi = xs[k], esta = k === p, w = Math.max(10, sp - 1.2), ancho = sp >= 10;
       L.linea(xi, yb0, xi, yb0 + 3, { w: 0.35 }); simInterruptor(L, xi, yb0 + 3, 0.72);
@@ -4955,38 +4986,10 @@ function construirUni(m, cx = {}) {
     if (infoD) lineasInfo(L, xs[p] + 3, yb0 + 41, [[infoD]], cajaAR - xs[p] - 9);
     L.linea(xs[p], yb0 + 14.5, xs[p], y + 60 + dy, { w: 0.4 });
   } else { L.linea(X, y + 31, X, y + 60 + dy, { w: 0.4 }); const c0 = CO.lista[0]; if (c0 && c0.dif) { L.rect(X + 1.6, y + 33.5, 2.2, 2.2, { w: 0.2, c: '#0077A8' }); L.linea(X + 1.6, y + 35.7, X + 3.8, y + 33.5, { w: 0.16, c: '#0077A8' }); L.texto(X + 5, y + 35.4, recortar(difLargo(c0), cajaAR - X - 9, 5.2, true), { pt: 5.2, b: 1, c: '#0077A8' }); } }
-  // Diferencial y transformadores del tablero de ORIGEN (bajo su barra / circuito, sobre la línea que baja hacia este tablero)
-  if (ex) {
-    let yo = y + 41 + dy0; const anch = cajaAR - X - 9, y0o = yo;
-    if (hD) {
-      L.circ(X, yo + 6, 1.7, { w: 0.35, c: '#0077A8' }); L.circ(X - 13, yo + 6, 3.4, { w: 0.35, c: '#0077A8' });
-      L.linea(X - 9.6, yo + 6, X - 1.7, yo + 6, { w: 0.3, c: '#0077A8' });
-      L.texto(X - 13, yo + 7, recortar(oD.cod || '50G', 6, 4.6, true), { pt: 4.6, b: 1, al: 'center', c: '#0077A8' });
-      lineasInfo(L, X + 6, yo + 5, [[(oD.tipo || 'Protección diferencial') + ' (origen)', 1], [[oD.I ? 'I = ' + oD.I : '', oD.T ? 'T = ' + oD.T : '', oD.clase || ''].filter(Boolean).join(' · ')]], anch);
-      yo += hD;
-    }
-    if (hT) {
-      const xt = X + 16;
-      L.linea(X, yo + 3, xt, yo + 3, { w: 0.3, dash: 1 }); L.circ(X, yo + 3, 0.6, { w: 0.3, fill: UC.N });
-      L.linea(xt, yo + 3, xt, yo + 6, { w: 0.3 }); L.circ(xt, yo + 9, 3, { w: 0.35 }); L.circ(xt, yo + 14.2, 3, { w: 0.35 }); L.linea(xt, yo + 17.2, xt, yo + 19.5, { w: 0.3 });
-      L.poli([[xt, yo + 20.6], [xt - 0.8, yo + 19], [xt + 0.8, yo + 19]], { w: 0.2, fill: UC.N });
-      lineasInfo(L, xt + 6, yo + 8, [[[oT.tipo || 'Transformador', oT.kva].filter(Boolean).join(' ') + ' (origen)', 1], [[oT.relacion, oT.marca].filter(Boolean).join(' · ')]], cajaAR - xt - 9);
-      yo += hT;
-    }
-    if (hC) {
-      const xc = X - 28;
-      L.linea(X, yo + 3, xc, yo + 3, { w: 0.3, dash: 1 }); L.circ(X, yo + 3, 0.6, { w: 0.3, fill: UC.N });
-      L.linea(xc, yo + 3, xc, yo + 5, { w: 0.3 }); L.rect(xc - 1.2, yo + 5, 2.4, 5, { w: 0.3 }); L.linea(xc, yo + 10, xc, yo + 11.5, { w: 0.3 });
-      L.circ(xc, yo + 14, 2.5, { w: 0.3 }); L.circ(xc, yo + 18, 2.5, { w: 0.3 }); L.linea(xc, yo + 20.5, xc, yo + 23, { w: 0.3 });
-      L.poli([[xc, yo + 24.2], [xc - 0.8, yo + 22.6], [xc + 0.8, yo + 22.6]], { w: 0.2, fill: UC.N });
-      const anchoT = xc - 26;
-      const lin = [['TC origen · Transf. de control', 1], [[oC.relacion, oC.va].filter(Boolean).join(' · ')], [oC.prot ? 'Protección: ' + oC.prot : '']].concat(envolver('Alimenta: ' + (oC.alimenta || 'circuito de control'), anchoT, 5.2, false, 2).map(l => [l]));
-      let yt = yo + 6; lin.filter(l => l[0]).forEach(([t2, b]) => { L.texto(xc - 3, yt, recortar(t2, anchoT, b ? 5.6 : 5.2, !!b), { pt: b ? 5.6 : 5.2, b, al: 'right' }); yt += 2.8; });
-      yo += hC;
-    }
-    L.linea(X, y0o - 2, X, yo, { w: 0.4 });
-    zona(20, y, cajaAR - 20, 40 + dy, 'alim'); zona(20, y0o - 2, cajaAR - 20, yo - y0o + 2, 'alimdt');
-  } else zona(20, y, cajaAR - 20, 40 + dy, 'alim');
+  if (CO.n <= 1) {
+    if (ex) { const y0o = y + 41 + dy0, yf = bandaOrigen(X, y0o); L.linea(X, y0o - 2, X, yf, { w: 0.4 }); zona(20, y, cajaAR - 20, 40 + dy, 'alim'); zona(20, y0o - 2, cajaAR - 20, yf - y0o + 2, 'alimdt'); }
+    else zona(20, y, cajaAR - 20, 40 + dy, 'alim');
+  }
   // Cable
   const cab = m.cable || {};
   lineasInfo(L, X + 3, y + 47 + dy, [[cab.seccion ? 'Cable: ' + cab.seccion + (cab.tipo ? ' · ' + cab.tipo : '') : ''], [[cab.largo ? 'Largo: ' + cab.largo : '', cab.canal ? cab.canal : ''].filter(Boolean).join(' · ')]], (otra ? X2 - 8 : 238) - X - 3, 6.3);
