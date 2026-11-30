@@ -293,6 +293,9 @@
   #ue-prev .ue-svg { width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; }
   .ue-lienzo { cursor: grab; } .ue-lienzo.arrastra { cursor: grabbing; }
   .ue-lienzo.sin-zonas .ue-zona { fill: transparent; stroke: none; }
+  .ue-origen select, .ue-origen input[type=search] { width: 100%; } .ue-origen-ok, .ue-origen-no { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; font-size: 13px; line-height: 1.35; }
+  .ue-origen-ok { background: #E7F5EC; border: 1px solid #9CCFAE; color: #14532D; } .ue-origen-no { background: #FFF4DB; border: 1px solid #E8C979; color: #6B4A00; }
+  .ue-origen button { margin: 6px 0 0; display: block; }
   body.pe-uni .sin-pe-uni { display: none !important; } .solo-pe-uni { display: none; } body.pe-uni .solo-pe-uni { display: block; }
   .uev-dib { background: #FFF5E6 !important; border-color: #F0B45E !important; }
   .mov-tabs { display: none; }
@@ -1651,7 +1654,7 @@ const CONFIG = {
 };
 
 // Versión visible al pie de la pantalla de inicio (sirve para confirmar que el teléfono tiene la última)
-const VERSION_APP = 'v51 · 13-11-2026';
+const VERSION_APP = 'v52 · 30-11-2026';
 const NIVELES = ['SNV', 'Producción', 'Acarreo', 'Hundimiento', 'UCL'];
 const NIVEL_ETQ = { SNV: 'SNV · Sub nivel ventilación', UCL: 'UCL' };
 const EMPRESA = 'GEOVITA';
@@ -3077,6 +3080,12 @@ const pila = [];                 // pantallas abiertas sobre "inicio": { v, id, 
 const trasPop = [];              // acciones a ejecutar en el próximo "popstate" provocado por la propia app
 const REEMPLAZABLES = ['scan', 'form', 'unilineal', 'rf01', 'subir', 'admin-form', 'chk', 'login', 'clave', 'persona', 'enlace', 'firma'];   // pasos intermedios: no quedan en el historial
 let sinConfirmar = false;
+// Cada entrada del historial lleva: n = cuántas pantallas hay abiertas sobre el inicio, sid = esta carga de la app.
+// Si la app se recarga a mitad de camino (actualización, cierre del navegador), las entradas de la carga anterior quedan
+// "fantasma" y el botón atrás parecía no hacer nada o sacaba de la app; al arrancar se retrocede hasta la base y se reutiliza.
+const SID = Math.random().toString(36).slice(2);
+const estHist = (n, x) => Object.assign({ n, sid: SID }, x || {});
+let arrancando = true, salidaArmada = false;
 function ir(vista, opt = {}) {
   // Quien abre la app escaneando el QR de un tablero (sin ingresar) solo ve la ficha técnica
   if (vista === 'inicio' && modoQR()) { VISTAS.forEach(v => $('#v-' + v).hidden = v !== 'ficha'); window.scrollTo(0, 0); return; }
@@ -3087,17 +3096,17 @@ function ir(vista, opt = {}) {
   if (vista === 'inicio') {
     if (pila.length && !opt.desdeHist) {
       const n = pila.length;
-      trasPop.push(() => { if (location.search) history.replaceState({ n: 0 }, '', appUrl()); });
+      trasPop.push(() => { if (location.search) history.replaceState(estHist(0, { base: 1 }), '', appUrl()); });
       history.go(-n);
-    } else if (location.search) history.replaceState({ n: 0 }, '', appUrl());
+    } else if (location.search) history.replaceState(estHist(0, { base: 1 }), '', appUrl());
     pila.length = 0;
   } else if (!opt.desdeHist) {
     const ent = { v: vista, id: opt.id || '', alInicio: !!opt.alInicio };
     const top = pila[pila.length - 1];
     const url = opt.url || (vista !== 'ficha' && /[?&]id=/.test(location.search) && !modoQR() ? appUrl() : location.href);
-    if (top && top.v === vista && top.id === ent.id) { pila[pila.length - 1] = ent; history.replaceState({ n: pila.length }, '', url); }
-    else if (top && REEMPLAZABLES.includes(top.v)) { pila[pila.length - 1] = ent; history.replaceState({ n: pila.length }, '', url); }
-    else { pila.push(ent); history.pushState({ n: pila.length }, '', url); }
+    if (top && top.v === vista && top.id === ent.id) { pila[pila.length - 1] = ent; history.replaceState(estHist(pila.length), '', url); }
+    else if (top && REEMPLAZABLES.includes(top.v)) { pila[pila.length - 1] = ent; history.replaceState(estHist(pila.length), '', url); }
+    else { pila.push(ent); history.pushState(estHist(pila.length), '', url); }
   } else if (opt.url) history.replaceState(history.state, '', opt.url);
   if (vista !== 'scan') cerrarScanner();
   renderVista(vista);
@@ -3142,13 +3151,21 @@ function firmarRegistro(r) {
 }
 
 window.addEventListener('popstate', () => {
+  if (arrancando) return;
   if (trasPop.length) { trasPop.shift()(); return; }
+  const st = history.state || {};
+  if (st.root) {   // se retrocedió hasta el peldaño previo al inicio: el primer "atrás" solo avisa, el segundo sale de la app
+    if (salidaArmada) { salidaArmada = false; history.back(); return; }
+    salidaArmada = true; setTimeout(() => { salidaArmada = false; }, 2600);
+    toast('Desliza atrás otra vez para salir de la aplicación.', 2400);
+    trasPop.push(() => {}); history.forward(); return;
+  }
   if (!$('#camara').hidden) { CAM.fotos = []; cerrarCamara(true); return; }   // atrás cierra la cámara
   if (!$('#visor').hidden) { cerrarVisor(true); return; }                     // atrás cierra el documento
   const top = pila[pila.length - 1];
   if (!sinConfirmar && top && (top.v === 'form' || (top.v === 'unilineal' && uniArchivo) || (top.v === 'subir' && subArchivo))
       && !confirm('¿Salir sin guardar? Se perderán los datos ingresados.')) {
-    history.pushState({ n: pila.length }, '', location.href);   // se queda en la pantalla
+    history.pushState(estHist(pila.length), '', location.href);   // se queda en la pantalla
     return;
   }
   sinConfirmar = false;
@@ -3159,6 +3176,7 @@ window.addEventListener('popstate', () => {
   else if (prev.v === 'etiqueta') mostrarEtiqueta(prev.id, { desdeHist: true });
   else if (prev.v === 'docs') abrirDocs(prev.id, true);
   else if (prev.v === 'hist') { histTipo = String(prev.id).split(':')[1] || 'MANT'; ir('hist', { desdeHist: true }); }
+  else if (prev.v === 'uni-ed' && prev.id && esAdmin() && (!UE || UE.m.id !== prev.id)) abrirEditorUni(prev.id, { desdeHist: true });   // volver del diagrama de otro tablero (p. ej. el del origen)
   else if (prev.v === 'scan') volver();
   else ir(prev.v, { desdeHist: true });
 });
@@ -6952,7 +6970,7 @@ async function abrirEditorUni(id, opt = {}) {
   $('#ue-descrev').value = m.descRev || ''; $('#ue-verif').checked = false; $('#ue-error').textContent = '';
   $('#btn-ue-descartar').hidden = !bo;
   renderEditorUni();
-  ir('uni-ed', { id });
+  ir('uni-ed', { id, desdeHist: !!opt.desdeHist });
 }
 const opc = (lista, v) => { if (v && !lista.includes(v) && CARGAS.some(c => c[0] === v)) v = nombreCarga(v); return lista.map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('') + (v && !lista.includes(v) ? `<option selected>${esc(v)}</option>` : ''); };
 // Lista de opciones por defecto según el dato (si el campo no trae una propia)
@@ -7057,6 +7075,106 @@ function renderRefVista() {
   img.onerror = () => { box.insertAdjacentHTML('afterbegin', '<p class="muted">Imagen del plano no disponible sin señal.</p>'); };
   img.src = h.img;
 }
+// ===== Origen de la alimentación: tablero o esquema ya cargado en el sistema =====
+// Al elegir un tablero con diagrama (emitido, borrador o por aprobar) se cargan sus datos: circuitos, protección que alimenta a este
+// tablero, tensión y cable. Los orígenes que no son tableros (CCDD, S/E) se reutilizan desde otros diagramas que ya los definen.
+function modeloOrigen(id) {
+  id = String(id || '').toUpperCase();
+  const e = uniEmitido(id), b = uniBorrador(id), pa = (UNIDATA.porAprobar || {})[id];
+  const r = e ? { modelo: e.modelo, rev: e.rev, estado: 'emitido' } : pa ? { modelo: pa.modelo, rev: pa.rev, estado: 'por aprobar' } : b ? { modelo: b.modelo, rev: b.rev, estado: 'borrador' } : null;
+  return r && r.modelo ? r : null;
+}
+function origenesExternos(idPropio) {
+  const g = {};
+  ['emitidos', 'borradores', 'porAprobar'].forEach(k => Object.entries(UNIDATA[k] || {}).forEach(([id, r]) => {
+    const m = r && r.modelo, a = m && m.alim; if (!a || a.tipo === 'tablero' || !a.nombre || id === idPropio) return;
+    const n = String(a.nombre).trim().toLocaleUpperCase('es-CL'), c = g[n] = g[n] || { nombre: n, ids: [], ej: null };
+    if (!c.ids.includes(id)) c.ids.push(id);
+    if (!c.ej || (parseInt(a.circuitos, 10) || 0) > (parseInt(c.ej.alim.circuitos, 10) || 0)) c.ej = m;   // el diagrama que describe más circuitos del origen
+  }));
+  return Object.values(g).sort((x, y) => x.nombre.localeCompare(y.nombre, 'es'));
+}
+function opcionesOrigen(m, q) {
+  const a = m.alim || {}, sel = a.tipo === 'tablero' && a.idTablero ? 'T:' + String(a.idTablero).toUpperCase() : (a.nombre ? 'E:' + String(a.nombre).trim().toLocaleUpperCase('es-CL') : '');
+  const n = String(q || '').trim().toLocaleLowerCase('es-CL'), ok = (t) => !n || t.toLocaleLowerCase('es-CL').includes(n);
+  const tabs = tablerosActivos().filter(x => x.id !== m.id).map(x => {
+    const o = modeloOrigen(x.id), tx = `${nombreTab(x)} · ${x.id}${x.ubicacion ? ' · ' + x.ubicacion : ''}`;
+    return { v: 'T:' + String(x.id).toUpperCase(), t: tx + (o ? ` · ✔ con diagrama (${o.estado === 'emitido' ? 'Rev. ' + o.rev : o.estado})` : ' · sin diagrama'), f: tx };
+  }).filter(x => ok(x.f) || x.v === sel);
+  const ext = origenesExternos(m.id).map(x => ({ v: 'E:' + x.nombre, t: `${x.nombre} · ya definido en ${x.ids.length} diagrama${x.ids.length > 1 ? 's' : ''}`, f: x.nombre })).filter(x => ok(x.f) || x.v === sel);
+  const op = (x) => `<option value="${esc(x.v)}"${x.v === sel ? ' selected' : ''}>${esc(x.t)}</option>`;
+  return `<option value="">— Elegir origen —</option><option value="__otro">✎ Escribir origen nuevo (CCDD, S/E u otro)…</option>`
+    + (tabs.length ? `<optgroup label="Tableros del sistema (${tabs.length})">${tabs.map(op).join('')}</optgroup>` : '')
+    + (ext.length ? `<optgroup label="Orígenes ya cargados en otros diagramas (${ext.length})">${ext.map(op).join('')}</optgroup>` : '');
+}
+function htmlOrigenUni(m) {
+  const a = m.alim || {}, o = a.tipo === 'tablero' && a.idTablero ? modeloOrigen(a.idTablero) : null;
+  let info = '';
+  if (a.tipo === 'tablero' && a.idTablero) {
+    info = o ? `<p class="ue-origen-ok">✔ <b>${esc(o.modelo.tablero.nombre || a.idTablero)}</b> tiene diagrama (${o.estado === 'emitido' ? 'Rev. ' + o.rev + ' emitida' : o.estado}). <button type="button" id="btn-ue-origen-cargar">⤓ Cargar sus datos</button></p>`
+      : `<p class="ue-origen-no">Este tablero aún no tiene diagrama cargado. Puedes continuar con los datos de terreno o confeccionar primero su diagrama (se abre con su esquema estándar precargado y luego vuelves aquí). <button type="button" id="btn-ue-origen-hacer">🧩 Confeccionar el diagrama del origen</button></p>`;
+  }
+  return `<div class="ue-f ancho ue-origen"><label>Origen de la energía · elige un tablero o esquema ya cargado</label>
+    <input id="ue-origen-q" type="search" placeholder="Buscar por nombre, número o ID…" autocomplete="off" style="margin-bottom:6px">
+    <select id="ue-origen">${opcionesOrigen(m, '')}</select>${info}
+    <p class="muted" style="margin:4px 0 0">Si el origen ya tiene diagrama se cargan solos su tensión, los circuitos, la protección que alimenta a este tablero y el cable. Lo cargado queda en <span class="sug-mues">amarillo</span> para que lo confirmes.</p></div>`;
+}
+const CAMPOS_PROT_ORIGEN = ['marca', 'modelo', 'polos', 'calibre', 'in', 'isd', 'curva', 'icu', 'disparo', 'regulable'];
+// pisar = true cuando se cambia de origen (reemplaza lo anterior); false = solo completa lo que está vacío
+function cargarDesdeOrigen(m, id, pisar) {
+  const src = modeloOrigen(id), a = m.alim = m.alim || {}, n = [];
+  const poner = (ruta, v) => { if (v == null || v === '') return; const k = ruta.split('.'); let o = m; k.slice(0, -1).forEach(x => { o = o[x] = o[x] || {}; });
+    const ult = k[k.length - 1]; if (!pisar && o[ult] !== undefined && o[ult] !== '' && o[ult] !== null) return; o[ult] = v; UE.sug.add(ruta); n.push(ruta); };
+  if (!src) return n;
+  const o = src.modelo, buscar = (lista) => (lista || []).findIndex(x => String(x.destinoId || '').toUpperCase() === String(m.id).toUpperCase());
+  let lista = o.salidas || [], i = buscar(lista);
+  if (i < 0 && o.sec && siUni(o.sec.tiene)) { const j = buscar(o.sec.salidas); if (j >= 0) { lista = o.sec.salidas; i = j; } }
+  poner('alim.tension', (o.sec && lista === o.sec.salidas ? o.sec.tension : '') || (o.barra || {}).tension || (o.tablero || {}).tension);
+  if (lista.length && pisar) { a.circs = {}; }
+  if (lista.length) {
+    poner('alim.circuitos', String(Math.min(48, lista.length)));
+    lista.slice(0, 48).forEach((s, k) => { ['id', 'in', 'dif', 'difTipo', 'difDisp'].forEach(c => poner(`alim.circs.${k}.${c}`, s[c])); if (k !== i) poner(`alim.circs.${k}.destino`, s.desc || s.destino); });
+  }
+  if (i >= 0) {
+    const s = lista[i];
+    poner('alim.posicion', String(i + 1));
+    poner('alim.equipo', [s.id, 'Interruptor', String(s.tipo || '').replace(/\s*\(.*\)\s*/, '')].filter(Boolean).join(' '));
+    poner('alim.tipoProt', s.tipo);
+    CAMPOS_PROT_ORIGEN.forEach(c => poner('alim.' + c, s[c]));
+    poner('alim.accesorios', s.accesorios);
+    if (s.pb === 'SI') poner('alim.tipoBloqueo', s.tipoBloqueo);
+    poner('cable.seccion', s.cable);
+  } else {   // el origen no indica a qué salida alimenta este tablero: se usa su interruptor general y se elige el circuito a mano
+    const g = o.general || {};
+    poner('alim.equipo', [g.equipo || 'Q0', 'Interruptor general', (o.tablero || {}).nombre].filter(Boolean).join(' '));
+    poner('alim.tipoProt', g.tipo);
+    CAMPOS_PROT_ORIGEN.forEach(c => poner('alim.' + c, g[c]));
+    poner('alim.accesorios', g.bobina || g.accesorios);
+    poner('alim.tipoBloqueo', g.tipoBloqueo);
+  }
+  return n;
+}
+function elegirOrigenUni(val) {
+  if (!UE) return; const m = UE.m, a = m.alim = m.alim || {};
+  if (val === '__otro') { a.tipo = 'externa'; a.idTablero = ''; a.nombre = ''; guardarLocalUni(); renderEditorUni(); setTimeout(() => { const el = $('#ue-form [data-k="alim.nombre"]'); if (el) el.focus(); }, 80); return; }
+  if (!val) { a.idTablero = ''; guardarLocalUni(); renderEditorUni(); return; }
+  const id = val.slice(2);
+  if (val[0] === 'T') {
+    const t2 = buscarCache(id), src = modeloOrigen(id);
+    a.tipo = 'tablero'; a.idTablero = id; a.nombre = src ? src.modelo.tablero.nombre : nombreTab(t2);
+    const n = cargarDesdeOrigen(m, id, true);
+    guardarLocalUni(); renderEditorUni();
+    toast(src ? `Se cargaron ${n.length} dato(s) del diagrama de ${a.nombre}. Confírmalos (amarillo) y elige el circuito que alimenta este tablero si falta.` : `${a.nombre} aún no tiene diagrama: completa los datos o confecciónalo con el botón del origen.`, 5500);
+  } else {
+    const x = origenesExternos(m.id).find(y => y.nombre === id); a.tipo = 'externa'; a.idTablero = ''; a.nombre = id;
+    if (x && x.ej) { const e = x.ej.alim || {}; a.circs = {}; UE.sug.add('alim.nombre');
+      const poner = (r, v) => { if (v == null || v === '') return; setP(m, r, v); UE.sug.add(r); };
+      poner('alim.tension', e.tension); poner('alim.circuitos', e.circuitos); const co = circuitosOrigen({ alim: e });
+      co.lista.forEach((c, k) => { ['id', 'in', 'dif', 'difTipo', 'difDisp'].forEach(f => poner(`alim.circs.${k}.${f}`, c[f])); if (k !== co.pos) poner(`alim.circs.${k}.destino`, c.destino); });
+      a.posicion = ''; toast(`Se cargó la composición de "${id}" desde otro diagrama. Elige el circuito que alimenta este tablero.`, 5000); }
+    guardarLocalUni(); renderEditorUni();
+  }
+}
 function htmlEditorUni() {
   const m = UE.m, ids = tablerosActivos().filter(x => x.id !== m.id);
   const htmlSal = (base, s, i) => `<div class="ue-sal">
@@ -7092,7 +7210,7 @@ function htmlEditorUni() {
     <p class="muted ancho" style="margin:4px 0 0">${esc([m.tablero.tipo, m.tablero.nivel, m.tablero.ubic, m.tablero.tag ? 'TAG ' + m.tablero.tag : 'Sin TAG'].filter(Boolean).join(' · '))}</p></div></details>
   <details class="ue-sec" open><summary>3 · Alimentación aguas arriba (PB-1)</summary><div class="ue-g">
     ${segU('alim.tipo', 'El tablero se alimenta desde', [['tablero', 'Otro tablero GEO ELEC'], ['externa', 'CCDD, S/E u otro']], 1)}
-    ${a.tipo === 'tablero' ? fUni('alim.idTablero', 'Tablero de origen', { req: 1, opciones: ids.map(x => x.id), ancho: 1 }) : ''}
+    ${htmlOrigenUni(m)}
     ${fUni('alim.nombre', 'Nombre del origen', { req: 1, ph: 'CCDD N°3 CALLE 33 ACCESO 6', may: 1, ancho: 1 })}
     ${fUni('alim.equipo', 'Dispositivo que se bloquea (PB-1)', { req: 1, ph: 'Q-A0 Interruptor general CCDD N°3', ancho: 1 })}
     ${fUni('alim.tension', 'Tensión de origen', { opciones: TENSIONES })}
@@ -7255,8 +7373,13 @@ $('#ue-form').addEventListener('input', (e) => {
   if (UE.sug.delete(el.dataset.k)) el.classList.remove('sug');
   guardarLocalUni(); actualizarUni();
 });
+$('#ue-form').addEventListener('input', (e) => {
+  if (e.target.id !== 'ue-origen-q' || !UE) return;
+  const sel = $('#ue-origen'); if (sel) sel.innerHTML = opcionesOrigen(UE.m, e.target.value);
+});
 $('#ue-form').addEventListener('change', (e) => {
   const el = e.target;
+  if (el.id === 'ue-origen') { elegirOrigenUni(el.value); return; }
   if (el.id === 'ue-ref-hoja') { UE.m.ref = el.value ? { hoja: el.value, i: null } : null; guardarLocalUni(); renderEditorUni(); return; }
   const k = el.dataset && el.dataset.k; if (!k || !UE) return;
   if ((/\.(marca|tipo|tipoProt|dif)$/.test(k) && !/^tablero\./.test(k)) || /^alim\.(circuitos|posicion)$/.test(k)) { guardarLocalUni(); renderEditorUni(); return; }
@@ -7273,6 +7396,8 @@ $('#ue-form').addEventListener('change', (e) => {
 });
 $('#ue-form').addEventListener('click', (e) => {
   if (!UE) return;
+  if (e.target.closest('#btn-ue-origen-cargar')) { const n = cargarDesdeOrigen(UE.m, UE.m.alim.idTablero, false); guardarLocalUni(); renderEditorUni(); toast(n.length ? `Se completaron ${n.length} dato(s) desde el diagrama del origen (amarillo).` : 'El formulario ya tenía todos los datos del origen.', 4500); return; }
+  if (e.target.closest('#btn-ue-origen-hacer')) { const id = UE.m.alim.idTablero; guardarLocalUni(); toast('Se abre el diagrama del origen con su esquema estándar. Al terminar, vuelve con "atrás" y pulsa "Cargar sus datos".', 5500); abrirEditorUni(id); return; }
   const sg = e.target.closest('[data-seg] button');
   if (sg) { setP(UE.m, sg.closest('[data-seg]').dataset.seg, sg.dataset.v); guardarLocalUni(); renderEditorUni(); return; }
   const r = e.target.closest('[data-ref-i]');
@@ -7464,7 +7589,12 @@ lzU.addEventListener('wheel', (e) => {
   UEV.vb = [vb[0] + dx * s, vb[1] + dy * s, vb[2], vb[3]]; dibujarVistaUni();
 }, { passive: false });
 lzU.addEventListener('dblclick', (e) => { if (UE && !e.target.closest('[data-zona]')) zoomUEV(1.8, e.clientX, e.clientY); });
-lzU.addEventListener('pointerdown', (e) => { UEV.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); UEV.mov = 0; if (UEV.ptrs.size === 2) UEV.dist = null; });
+lzU.addEventListener('pointerdown', (e) => {
+  UEV.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); UEV.mov = 0;
+  // Con dos dedos se capturan ambos en el lienzo: el dibujo se redibuja en cada paso y, sin esto, en iPhone / iPad el gesto se cortaba
+  // porque el elemento tocado dejaba de existir.
+  if (UEV.ptrs.size === 2) { UEV.dist = null; UEV.mov = 99; UEV.ptrs.forEach((_, id) => { try { lzU.setPointerCapture(id); } catch (er) {} }); }
+});
 lzU.addEventListener('pointermove', (e) => {
   const p0 = UEV.ptrs.get(e.pointerId); if (!p0) return;
   if (UEV.ptrs.size === 1) {
@@ -9304,7 +9434,7 @@ async function verDocumento(d) {
   $('#vis-titulo').textContent = d.titulo;
   $('#vis-sub').textContent = [d.codigo, d.version ? 'Versión ' + d.version : '', /REEMPLAZADA|RETIRADO/.test(d.estado || '') ? d.estado : ''].filter(Boolean).join(' · ');
   $('#vis-cuerpo').innerHTML = '<div class="vis-msg">Cargando…</div>';
-  if ($('#visor').hidden) { $('#visor').hidden = false; history.pushState({ vis: 1 }, '', location.href); }
+  if ($('#visor').hidden) { $('#visor').hidden = false; history.pushState(estHist(pila.length + 1, { vis: 1 }), '', location.href); }
   try {
     const blob = await obtenerArchivo(d);
     if (tk !== VIS.token) return;
@@ -9875,7 +10005,7 @@ async function abrirCamara(input) {
   CAM.multi = input.hasAttribute('data-estado') || input.dataset.adj === 'uniextra' || input.classList.contains('uni-extra');
   renderCam();
   $('#camara').hidden = false;
-  history.pushState({ cam: 1 }, '', location.href);   // "atrás" cierra la cámara
+  history.pushState(estHist(pila.length + 1, { cam: 1 }), '', location.href);   // "atrás" cierra la cámara
   try { await iniciarStream(); }
   catch (err) {
     cerrarCamara();
@@ -9948,11 +10078,27 @@ $('#btn-qr-danado').addEventListener('click', () => { if (actividadInicial) { ta
 renderRed();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-history.replaceState({ n: 0 }, '', location.href);
+// Historial: [peldaño inicial] → [inicio] → pantallas abiertas. Así, un "atrás" suelto nunca saca de la app a la primera.
+function prepararHistorial(luego) {
+  const fin = () => {
+    window.removeEventListener('popstate', fin);
+    const st = history.state;
+    if (st && st.base) history.replaceState(estHist(0, { base: 1 }), '', location.href);
+    else { history.replaceState(estHist(0, { root: 1 }), '', location.href); history.pushState(estHist(0, { base: 1 }), '', location.href); }
+    arrancando = false; luego();
+  };
+  const st = history.state;
+  if (st && st.sid && st.sid !== SID && st.n > 0) {   // recarga a mitad de pila: retrocede hasta el inicio de la carga anterior
+    window.addEventListener('popstate', fin); setTimeout(() => { if (arrancando) fin(); }, 700);
+    history.go(-st.n);
+  } else fin();
+}
 const idInicial = new URLSearchParams(location.search).get('id');
-ir('inicio', { desdeHist: true });
-if (idInicial) { VISTA_GUARDADA = null; abrirFicha(idInicial); }
-else if (!restaurarVista()) VISTA_GUARDADA = null;
+prepararHistorial(() => {
+  ir('inicio', { desdeHist: true });
+  if (idInicial) { VISTA_GUARDADA = null; abrirFicha(idInicial); }
+  else if (!restaurarVista()) VISTA_GUARDADA = null;
+});
 sincronizar();
 setInterval(() => sincronizar(), 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { sincronizar(); if (sesionActiva()) refrescarEstadoChkd(); } });
