@@ -301,6 +301,15 @@
   .pc-on .pe-barra { display: flex; overflow-x: auto; flex: 0 0 auto; } .pc-on .pe-barra button { flex: 0 0 66px; }
   .pc-on .pe-lienzo { height: auto !important; min-height: 0; flex: 1 1 auto; }
   .pc-salir { position: absolute; bottom: calc(14px + env(safe-area-inset-bottom)); right: 14px; z-index: 30; min-height: 44px; padding: 6px 12px; font-weight: 700; background: var(--tinta); color: #fff; border: 0; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+  .pc-on { padding: calc(4px + env(safe-area-inset-top)) 4px calc(4px + env(safe-area-inset-bottom)); }
+  .pe-wrap.pc-on { gap: 4px; grid-template-columns: minmax(0, 1fr) clamp(300px, 34vw, 470px); }
+  .pc-on .pe-main > p.muted { display: none; }
+  .pc-on .pe-barra { gap: 4px; margin-bottom: 4px; } .pc-on .pe-barra button { flex: 0 0 58px; min-height: 44px; padding: 2px; } .pc-on .pe-barra button small { font-size: 9.5px; line-height: 1.05; }
+  .pc-on .pe-lienzo { margin: 0; border-radius: 6px; } .pc-on #ue-prev, .pc-on #pe-svg { height: 100% !important; }
+  .pc-on .pe-side > .card { margin: 0 0 6px; padding: 8px 10px; } .pc-on .pe-side > .card > p.muted:first-of-type { display: none; }
+  .pc-on .guia-bar { padding: 6px 8px; margin: 0 0 6px; } .pc-on .guia-bar p:not(.guia-est), .pc-on .guia-verplano { display: none; } .pc-on .guia-bar h3 { margin: 4px 0 0; font-size: 15px; }
+  .pc-on .guia-chips { flex-wrap: nowrap; overflow-x: auto; margin-top: 4px; } .pc-on .guia-chips button { flex: 0 0 auto; height: 28px; }
+  .pc-on .guia-nav { margin: 4px 0 8px; } .pc-on .guia-nav button { min-height: 40px; }
   body.pc-activa { overflow: hidden; }
   .ue-sal-pos { border-color: var(--rojo) !important; box-shadow: inset 0 0 0 1px var(--rojo); }
   .ue-lienzo { cursor: grab; } .ue-lienzo.arrastra { cursor: grabbing; }
@@ -335,6 +344,16 @@
   #ue-form details.ue-sec { margin: 0 0 8px; }
   #ue-prev .ue-zona { fill: rgba(0, 119, 168, 0.06); stroke: rgba(0, 119, 168, 0.55); stroke-width: 0.35; stroke-dasharray: 1.6 1.2; cursor: pointer; }
   #ue-prev .ue-zona:hover { fill: rgba(0, 119, 168, 0.16); }
+  .ue-circdlg { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 9600; display: flex; align-items: center; justify-content: center; padding: 12px; }
+  .ue-circbox { background: #fff; border-radius: 12px; padding: 14px; width: min(560px, 100%); max-height: 86vh; overflow: auto; }
+  .ue-circbox h3 { margin: 0 0 6px; font-size: 16px; }
+  .ue-circlist { display: grid; gap: 6px; }
+  .ue-circrow { display: flex; gap: 6px; }
+  .ue-circrow > button:first-child { flex: 1; text-align: left; padding: 10px; min-height: 44px; background: #F4F7FA; border: 1.5px solid #CBD5DD; border-radius: 8px; color: #123; }
+  .ue-circrow.on > button:first-child { background: #FFF3B8; border-color: #E0A800; }
+  .ue-circrow.tap > button:first-child { outline: 2px solid #0077A8; }
+  .ue-circrow > button.sec { width: 46px; }
+  .ue-circacc { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; }
   .ue-flash { box-shadow: 0 0 0 3px #0077A8; border-radius: 10px; transition: box-shadow .3s; }
   .ue-esq { background: #F3F8FB; border: 1px solid #CFE3EE; border-radius: 10px; padding: 8px 12px 10px; margin-top: 6px; }
   .ue-esq-f { display: flex; gap: 8px; } .ue-esq-f select { flex: 1; min-width: 0; } .ue-esq-f button { white-space: nowrap; }
@@ -710,6 +729,7 @@
         <button type="button" data-uev="menos"><span>－</span><small>Alejar</small></button>
         <button type="button" data-uev="p0" class="on"><span>🗎</span><small>Hoja 1</small></button>
         <button type="button" data-uev="p1" hidden><span>🗐</span><small>Hoja 2</small></button>
+        <button type="button" data-uev="circ" id="uev-circ" class="uev-dib"><span>⚡</span><small>Circuito de origen</small></button>
         <button type="button" data-uev="zonas" class="toggle on"><span>▦</span><small>Componentes</small></button>
         <button type="button" data-uev="full"><span>⛶</span><small>Pantalla completa</small></button>
         <button type="button" data-uev="pdf"><span>📄</span><small>Vista PDF</small></button>
@@ -1667,7 +1687,7 @@ const CONFIG = {
 };
 
 // Versión visible al pie de la pantalla de inicio (sirve para confirmar que el teléfono tiene la última)
-const VERSION_APP = 'v68 · 30-11-2026';
+const VERSION_APP = 'v69 · 30-11-2026';
 const NIVELES = ['SNV', 'Producción', 'Acarreo', 'Hundimiento', 'UCL'];
 const NIVEL_ETQ = { SNV: 'SNV · Sub nivel ventilación', UCL: 'UCL' };
 const EMPRESA = 'GEOVITA';
@@ -7296,6 +7316,7 @@ function normCircs(m) {
 }
 function tipoEsqOrigen(m) {
   const a = m.alim || {}, t = a.tipo === 'tablero' && a.idTablero ? buscarCache(a.idTablero) : null, k = t ? clavePlantilla(t) : '';
+  if (a.esqTipo && PLANTILLAS[a.esqTipo]) return a.esqTipo;   // el tipo de esquema que el usuario eligió se mantiene
   return k || (/CCDD|CDD|SUBESTA|S\/E/i.test(a.nombre || '') ? 'CDD' : '');
 }
 function htmlEsquemaOrigen(m) {
@@ -7670,7 +7691,8 @@ $('#ue-form').addEventListener('input', (e) => {
 });
 $('#ue-form').addEventListener('change', (e) => {
   const el = e.target;
-  if (el.id === 'ue-origen') { elegirOrigenUni(el.value); return; }
+  if (el.id === 'ue-origen') { if (UE) UE.m.alim.esqTipo = ''; elegirOrigenUni(el.value); return; }
+  if (el.id === 'ue-origen-plant' && UE) { UE.m.alim.esqTipo = el.value; guardarLocalUni(); return; }
   if (el.id === 'ue-circsel' && UE) { normCircs(UE.m); UE.m.alim.posicion = String(+el.value + 1); pb1DesdeCirc(+el.value, true); guardarLocalUni(); renderEditorUni(); toast('El PB-1 se actualizó con los datos del circuito elegido (amarillo).', 3500); return; }
   const k = el.dataset && el.dataset.k; if (!k || !UE) return;
   if ((/\.(marca|tipo|tipoProt|dif)$/.test(k) && !/^tablero\./.test(k)) || /^alim\.(circuitos|posicion)$/.test(k)) { guardarLocalUni(); renderEditorUni(); return; }
@@ -7701,7 +7723,7 @@ $('#ue-form').addEventListener('click', (e) => {
   if (e.target.closest('#btn-ue-circN')) { const arr = normCircs(UE.m); agregarVariasSal(arr); UE.m.alim.circuitos = String(Math.min(48, arr.length)); arr.length = Math.min(48, arr.length); guardarLocalUni(); renderEditorUni(); return; }
   if (e.target.closest('#btn-ue-origen-esq')) { const key = $('#ue-origen-plant').value; if (!key) { toast('Elige primero el tipo de tablero de origen.'); return; }
     const tiene = normCircs(UE.m).some(c => c.id || c.in || c.destino); if (tiene && !confirm('¿Reemplazar los circuitos del tablero de origen por los del esquema estándar?')) return;
-    const n = esquemaOrigen(key); guardarLocalUni(); renderEditorUni(); toast(`Esquema estándar cargado: ${n} circuitos (amarillo). Revisa cuál alimenta a este tablero (⚡) y ajusta lo que difiera.`, 5500); return; }
+    UE.m.alim.esqTipo = key; const n = esquemaOrigen(key); guardarLocalUni(); renderEditorUni(); toast(`Esquema ${(TIPOS.find(x => x.key === key) || {}).nombre || key} cargado: ${n} circuitos (amarillo). Revisa cuál alimenta a este tablero (⚡) y ajusta lo que difiera.`, 5500); return; }
   if (e.target.closest('#btn-ue-origen-cargar')) { const n = cargarDesdeOrigen(UE.m, UE.m.alim.idTablero, false); guardarLocalUni(); renderEditorUni(); toast(n.length ? `Se completaron ${n.length} dato(s) desde el diagrama del origen (amarillo).` : 'El formulario ya tenía todos los datos del origen.', 4500); return; }
   if (e.target.closest('#btn-ue-origen-hacer')) { const id = UE.m.alim.idTablero; guardarLocalUni(); toast('Se abre el diagrama del origen con su esquema estándar. Al terminar, vuelve con "atrás" y pulsa "Cargar sus datos".', 5500); abrirEditorUni(id); return; }
   const sg = e.target.closest('[data-seg] button');
@@ -7823,6 +7845,25 @@ document.addEventListener('click', (e) => {
   aplicarGuia(raiz);
   if (esMovil()) window.scrollTo({ top: Math.max(0, $(raiz).getBoundingClientRect().top + window.scrollY - 130) }); else $(raiz).scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
+// Selector de circuito de origen directamente desde el plano
+function abrirSelCircUni(k0) {
+  if (!UE || UE.sinRef) { toast('Este diagrama no tiene tablero de origen.', 2500); return; }
+  const co = circuitosOrigen(UE.m); document.getElementById('ue-circdlg')?.remove();
+  const d = document.createElement('div'); d.id = 'ue-circdlg'; d.className = 'ue-circdlg';
+  const nom = (c, k) => esc([c.id || 'Circuito ' + (k + 1), c.destino, c.in].filter(Boolean).join(' · '));
+  d.innerHTML = `<div class="ue-circbox" role="dialog" aria-label="Circuito de origen"><h3>⚡ Circuito del origen que alimenta a ${esc(UE.m.tablero.nombre || 'este tablero')}</h3>
+    <p class="muted" style="margin:0 0 8px">Elige el circuito (PB-1). El plano se redibuja y el PB-1 toma sus datos.${k0 != null ? ' Tocaste el circuito ' + (k0 + 1) + '.' : ''}</p>
+    <div class="ue-circlist">${co.lista.map((c, k) => `<div class="ue-circrow${k === co.pos ? ' on' : ''}${k === k0 ? ' tap' : ''}"><button type="button" data-cs-set="${k}"><b>${k + 1}</b> ${nom(c, k)}${k === co.pos ? ' <em>· alimenta a este tablero</em>' : ''}</button><button type="button" class="sec" data-cs-ed="${k}" title="Editar datos del circuito">✎</button></div>`).join('')}</div>
+    <div class="ue-circacc"><button type="button" class="sec" data-cs-mas="1">＋ Agregar circuito</button><button type="button" data-cs-x="1">Cerrar</button></div></div>`;
+  (document.fullscreenElement || document.body).appendChild(d);   // en pantalla completa real solo se ve lo que está dentro del elemento
+  d.addEventListener('click', (e) => {
+    if (e.target === d || e.target.closest('[data-cs-x]')) { d.remove(); return; }
+    const st = e.target.closest('[data-cs-set]'), ed = e.target.closest('[data-cs-ed]'), ma = e.target.closest('[data-cs-mas]');
+    if (st) { const i = +st.dataset.csSet; normCircs(UE.m); UE.m.alim.posicion = String(i + 1); pb1DesdeCirc(i, true); guardarLocalUni(); d.remove(); renderEditorUni(); toast(`Circuito ${i + 1} alimenta a este tablero. El PB-1 se actualizó (amarillo).`, 3500); }
+    else if (ed) { const i = +ed.dataset.csEd; d.remove(); if (esMovil()) vistaMovil('datos'); irAZonaUni('alimc:' + i); }
+    else if (ma) { const arr = normCircs(UE.m); arr.push({ id: 'Q' + (arr.length + 1), carga: '', tipo: 'MCCB (caja moldeada)', polos: '3', in: '', dif: '', destino: '', destinoId: '' }); UE.m.alim.circuitos = String(Math.min(48, arr.length)); guardarLocalUni(); d.remove(); renderEditorUni(); abrirSelCircUni(); }
+  });
+}
 function irAZonaUni(z, raiz = '#ue-form') {
   const [k, i] = z.split(':'), n = SEC_ZONA[k]; if (!n) return false;
   const det = [...document.querySelectorAll(raiz + ' details')].find(d => (d.querySelector('summary') || {}).textContent.trim().startsWith(n + ' ·'));
@@ -7868,6 +7909,7 @@ $('#ue-barra').addEventListener('click', async (e) => {
   else if (a === 'mas') zoomUEV(1.4); else if (a === 'menos') zoomUEV(1 / 1.4);
   else if (a === 'p0' || a === 'p1') { UEV.pag = +a.slice(1); UEV.vb = null; dibujarVistaUni(); }
   else if (a === 'dibujo') abrirDibujoUni();
+  else if (a === 'circ') abrirSelCircUni();
   else if (a === 'zonas') { b.classList.toggle('on'); $('#ue-lienzo').classList.toggle('sin-zonas', !b.classList.contains('on')); }
   else if (a === 'pdf') { try { const doc = await pdfUni(UE.m, true); verDocumento({ titulo: 'Vista previa (borrador)', codigo: CODIGO_UNI(UE.m.id) + ' · Rev. ' + UE.m.rev, blobLocal: doc.output('blob'), mime: 'application/pdf', nombre: nombreArchUni(UE.m, 'pdf', 1) }); } catch (err) { toast(err.message, 5000); } }
 });
@@ -7906,6 +7948,7 @@ $('#ue-form').addEventListener('click', (ev) => {
 $('#ue-prev').addEventListener('click', (ev) => {
   if (!UE || UEV.mov > 6) return;
   const zn = ev.target.closest && ev.target.closest('[data-zona]');
+  if (zn && /^alimc:\d+$/.test(zn.dataset.zona) && !UE.sinRef) { abrirSelCircUni(+zn.dataset.zona.split(':')[1]); return; }
   if (zn && esMovil()) vistaMovil('datos');
   if (zn && irAZonaUni(zn.dataset.zona)) toast('Datos del componente abiertos en "Esquema del tablero".', 2200);
 });
