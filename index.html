@@ -1667,7 +1667,7 @@ const CONFIG = {
 };
 
 // Versión visible al pie de la pantalla de inicio (sirve para confirmar que el teléfono tiene la última)
-const VERSION_APP = 'v67 · 30-11-2026';
+const VERSION_APP = 'v68 · 30-11-2026';
 const NIVELES = ['SNV', 'Producción', 'Acarreo', 'Hundimiento', 'UCL'];
 const NIVEL_ETQ = { SNV: 'SNV · Sub nivel ventilación', UCL: 'UCL' };
 const EMPRESA = 'GEOVITA';
@@ -4865,6 +4865,20 @@ const CODIGO_UNI = (id) => 'RE-' + CONFIG.CONTRATO + '-ELEC-UNI-' + id;
 
 // ---------- Plano completo ----------
 // cx: { cadena:[nombres aguas arriba], abajo:[nombres aguas abajo], historial:[{rev,fecha,por}], refTxt, borrador }
+// Reduce el cuerpo del diagrama (operaciones desde iB y zonas desde iZ) con el factor s, respecto del punto (cx, cy)
+function escalarCuerpoUni(L, iB, iZ, s, cx, cy) {
+  const X = (v) => cx + (v - cx) * s, Y = (v) => cy + (v - cy) * s, W = (w) => (w == null ? w : Math.max(0.12, w * Math.max(s, 0.6)));
+  L.pags[0].slice(iB).forEach(o => {
+    if (o.t === 'l') { o.x1 = X(o.x1); o.x2 = X(o.x2); o.y1 = Y(o.y1); o.y2 = Y(o.y2); }
+    else if (o.t === 'r') { o.x = X(o.x); o.y = Y(o.y); o.rw *= s; o.rh *= s; }
+    else if (o.t === 'c' || o.t === 'a') { o.cx = X(o.cx); o.cy = Y(o.cy); o.r *= s; }
+    else if (o.t === 'p') { o.pts = o.pts.map(q => [X(q[0]), Y(q[1])]); }
+    else if (o.t === 't') { o.x = X(o.x); o.y = Y(o.y); o.pt = Math.max(1.4, (o.pt || 7) * s); }
+    else if (o.t === 'i' || o.t === 'f' || o.t === 'g') { o.x = X(o.x); o.y = Y(o.y); o.w *= s; o.h *= s; }
+    if (o.w != null && o.t !== 'i' && o.t !== 'f' && o.t !== 'g') o.w = W(o.w);
+  });
+  L.zonas.slice(iZ).forEach(z => { z.x = X(z.x); z.y = Y(z.y); z.w *= s; z.h *= s; });
+}
 function construirUni(m, cx = {}) {
   const L = new Lienzo(); L.zonas = []; const zona = (x, y, w, h, z) => L.zonas.push({ x, y, w, h, z });
   const t = m.tablero || {}, a = m.alim || {}, gnl = m.general || {}, dif = m.dif || {}, tr = m.trafo || {}, of = m.otraFuente || {};
@@ -4913,6 +4927,7 @@ function construirUni(m, cx = {}) {
   L.linea(249, 14, 249, 283, { w: 0.2, c: UC.CL });
 
   // ===== Diagrama =====
+  const iB = L.pags[0].length, iZ = L.zonas.length;   // desde aquí se dibuja el cuerpo del diagrama (se reduce solo si no cabe en la hoja)
   const otra = siUni(of.tiene);
   const X = otra ? 96 : 122, X2 = 206;
   let y = 32;
@@ -4922,8 +4937,9 @@ function construirUni(m, cx = {}) {
   const oD = a.dif || {}, oT = a.trafo || {}, oC = a.trafoCtl || {};
   const oG = a.general || {}, hG = siUni(oG.tiene) ? 18 : 0, zsB = [], hD = siUni(oD.tiene) ? 12 : 0, hT = siUni(oT.tiene) ? 21 : 0, hC = siUni(oC.tiene) ? 25 : 0, ex = hG + hD + hT + hC, dy = dy0 + ex;
   L.rect(20, y, cajaAR - 20, 40 + dy, { dash: 1, w: 0.3 });
-  L.texto(23, y + 4.6, 'ALIMENTACIÓN AGUAS ARRIBA' + (CO.n > 1 ? ` · TABLERO DE ORIGEN CON ${CO.n} CIRCUITOS` : ''), { pt: 5.8, b: 1, c: UC.GR });
-  L.texto(23, y + 9.4, recortar(origenUni(m), Math.max(40, X - 46 - 23), 8.2, true), { pt: 8.2, b: 1 });
+  // Encabezado del origen: la misma descripción registrada del tablero (nombre, tensión, TAG GOM e ID), con el formato del título de un tablero
+  L.texto(23, y + 5.8, recortar(a.nombre || 'Origen sin definir', CO.n > 1 ? cajaAR - 30 : Math.max(40, X - 46 - 23), 10, true), { pt: 10, b: 1 });
+  L.texto(23, y + 10, recortar([a.tension, a.ubic, a.tag ? 'TAG ' + a.tag : '', a.idTablero ? 'ID ' + a.idTablero : ''].filter(Boolean).join(' · '), CO.n > 1 ? cajaAR - 30 : Math.max(40, X - 46 - 23), 6), { pt: 6, c: UC.GR });
   // PB-1: dispositivo que se bloquea, con el mismo detalle que el interruptor general (PB-2)
   // Con un solo circuito, PB-1 es el interruptor de salida del origen. Con varios, la barra va arriba y el interruptor
   // del circuito que alimenta a este tablero (PB-1) cuelga de ella, igual que los demás circuitos.
@@ -5154,14 +5170,19 @@ function construirUni(m, cx = {}) {
     finCaja = finS + 8;
   }
   if (otra) L.linea(X2, 72 + dy, X2, yb, { w: 0.4 });
-  const yFin = Math.min(Math.max(finCaja + 8, yT + 70), 278);
+  const yFin = Math.max(finCaja + 8, yT + 70);   // alto natural del tablero (sin recortar)
   L.rect(20, yT, 220, yFin - yT, { w: 0.6 });
   if (siUni((m.tp || {}).tiene)) { simTierra(L, 228, yFin - 13, 'TP'); zona(222, yFin - 15, 16, 14, 'tp'); }
   zona(X - 50, ym2 - 9, 48, 18, 'pb2');
   const cargasUsadas = [['enchufe1', 'Enchufe hembra'], ['enchufeJ', 'Enchufe jumbo'], ['ilum', 'Iluminación'], ['motor', 'Motor / ventilador'], ['motorvdf', 'Motor con VDF'], ['motorps', 'Motor c/ partidor suave'],
     ['bomba', 'Bomba'], ['trafo', 'Transformador'], ['ups', 'UPS'], ['condensador', 'Condensadores'], ['spd', 'Supresor (SPD)'], ['medicion', 'Medición']].filter(([k]) => sal.concat(conSec ? sec.salidas || [] : []).some(o => o.carga === k || (k === 'enchufe1' && o.carga === 'enchufe3')));
   const conDif = sal.concat(conSec ? sec.salidas || [] : []).concat(CO.lista).some(o => o.dif), extra = cargasUsadas.length || conDif;
-  if (yFin <= (extra ? 254 : 262)) {   // simbología (como en los planos del fabricante)
+  // Ajuste automático del tamaño: si el diagrama no cabe en la hoja se reduce completo (dibujo, textos y zonas) hasta que quepa
+  const limY = extra ? 254 : 262, sEsc = yFin > limY ? Math.max(0.4, (limY - 32) / (yFin - 32)) : 1;
+  if (sEsc < 1) escalarCuerpoUni(L, iB, iZ, sEsc, 130, 32);
+  const yFinE = sEsc < 1 ? 32 + (yFin - 32) * sEsc : yFin;
+  L.escala = sEsc;
+  if (yFinE <= limY + 0.01) {   // simbología (como en los planos del fabricante)
     const ys = extra ? 260 : 268; L.texto(20, ys - 3.5, 'SIMBOLOGÍA', { pt: 5.8, b: 1, c: UC.GR });
     L.rect(20, ys - 1.5, 220, extra ? 22 : 14, { w: 0.2, c: UC.CL });
     if (extra) { let xx = 26;
@@ -7376,6 +7397,16 @@ function opcionesOrigen(m, q) {
     + (tabs.length ? `<optgroup label="Tableros del sistema (${tabs.length})">${tabs.map(op).join('')}</optgroup>` : '')
     + (ext.length ? `<optgroup label="Orígenes ya cargados en otros diagramas (${ext.length})">${ext.map(op).join('')}</optgroup>` : '');
 }
+// Selector visible del circuito del tablero de origen del cual cuelga este tablero (PB-1)
+function htmlCircSelUni(m) {
+  if (UE.sinRef) return '';
+  const co = circuitosOrigen(m), a = m.alim || {};
+  const op = co.lista.map((c, k) => `<option value="${k}"${k === co.pos ? ' selected' : ''}>${k + 1} · ${esc([c.id || 'Circuito ' + (k + 1), c.destino, c.in].filter(Boolean).join(' · '))}</option>`).join('');
+  return `<div class="ue-f ancho ue-circsel"><label>Circuito del origen que alimenta este tablero (PB-1) *</label>
+    <select id="ue-circsel">${op}</select>
+    <p class="muted" style="margin:4px 0 0">${co.n > 1 ? `El origen tiene ${co.n} circuitos. El elegido se dibuja con el PB-1 y sigue hacia abajo hasta este tablero; sus datos pasan al dispositivo PB-1.` : 'El origen tiene un solo circuito. Para registrar más, agrégalos en las tarjetas "Circuito" de más abajo o carga el esquema estándar del origen.'}
+      <button type="button" id="btn-ue-circmas" class="sec" style="padding:2px 10px;margin-left:4px">＋ Agregar circuito al origen</button></p></div>`;
+}
 function htmlOrigenUni(m) {
   const a = m.alim || {}, o = a.tipo === 'tablero' && a.idTablero ? modeloOrigen(a.idTablero) : null;
   let info = '';
@@ -7428,12 +7459,13 @@ function cargarDesdeOrigen(m, id, pisar) {
 }
 function elegirOrigenUni(val) {
   if (!UE) return; const m = UE.m, a = m.alim = m.alim || {};
-  if (val === '__otro') { a.tipo = 'externa'; a.idTablero = ''; a.nombre = ''; guardarLocalUni(); renderEditorUni(); setTimeout(() => { const el = $('#ue-form [data-k="alim.nombre"]'); if (el) el.focus(); }, 80); return; }
+  if (val === '__otro') { a.tipo = 'externa'; a.idTablero = ''; a.nombre = ''; a.tag = ''; a.ubic = ''; guardarLocalUni(); renderEditorUni(); setTimeout(() => { const el = $('#ue-form [data-k="alim.nombre"]'); if (el) el.focus(); }, 80); return; }
   if (!val) { a.idTablero = ''; guardarLocalUni(); renderEditorUni(); return; }
   const id = val.slice(2);
   if (val[0] === 'T') {
     const t2 = buscarCache(id), src = modeloOrigen(id);
     a.tipo = 'tablero'; a.idTablero = id; a.nombre = src ? src.modelo.tablero.nombre : nombreTab(t2);
+    a.tag = (t2 && t2.tag) || (src && src.modelo.tablero.tag) || ''; a.ubic = [(src && src.modelo.tablero.ubic) || (t2 && t2.ubicacion) || ''].filter(Boolean).join('');   // misma descripción registrada del tablero
     const n = cargarDesdeOrigen(m, id, true);
     guardarLocalUni(); renderEditorUni();
     toast(src ? `Se cargaron ${n.length} dato(s) del diagrama de ${a.nombre}. Confírmalos (amarillo) y elige el circuito que alimenta este tablero si falta.` : `${a.nombre} aún no tiene diagrama: completa los datos o confecciónalo con el botón del origen.`, 5500);
@@ -7484,8 +7516,10 @@ function htmlEditorUni() {
     ${segU('alim.tipo', 'El tablero se alimenta desde', [['tablero', 'Otro tablero GEO ELEC'], ['externa', 'CCDD, S/E u otro']], 1)}
     ${htmlOrigenUni(m)}
     ${htmlEsquemaOrigen(m)}
+    ${htmlCircSelUni(m)}
     ${htmlEsquemaAlim(m)}
     ${fUni('alim.nombre', 'Nombre del origen', { req: 1, ph: 'CCDD N°3 CALLE 33 ACCESO 6', may: 1, ancho: 1 })}
+    ${fUni('alim.tag', 'TAG GOM del origen', { ph: 'GOM-4600030339-TDF-71', ancho: 1 })}
     ${fUni('alim.equipo', 'Dispositivo que se bloquea (PB-1)', { req: 1, ph: 'Q-A0 Interruptor general CCDD N°3', ancho: 1 })}
     ${fUni('alim.tension', 'Tensión de origen', { opciones: TENSIONES })}
     ${UE.sinRef ? `${fUni('alim.circuitos', 'Cantidad de circuitos del tablero de origen', { opciones: Array.from({ length: 48 }, (_, i) => String(i + 1)) })}
@@ -7637,6 +7671,7 @@ $('#ue-form').addEventListener('input', (e) => {
 $('#ue-form').addEventListener('change', (e) => {
   const el = e.target;
   if (el.id === 'ue-origen') { elegirOrigenUni(el.value); return; }
+  if (el.id === 'ue-circsel' && UE) { normCircs(UE.m); UE.m.alim.posicion = String(+el.value + 1); pb1DesdeCirc(+el.value, true); guardarLocalUni(); renderEditorUni(); toast('El PB-1 se actualizó con los datos del circuito elegido (amarillo).', 3500); return; }
   const k = el.dataset && el.dataset.k; if (!k || !UE) return;
   if ((/\.(marca|tipo|tipoProt|dif)$/.test(k) && !/^tablero\./.test(k)) || /^alim\.(circuitos|posicion)$/.test(k)) { guardarLocalUni(); renderEditorUni(); return; }
   if (k === 'alim.idTablero') {
@@ -7657,6 +7692,7 @@ $('#ue-form').addEventListener('click', (e) => {
     if (pisar && !confirm('¿Reemplazar los datos de alimentación ya ingresados por el esquema estándar?')) return;
     const n = alimStdAplicar(UE.m, key, UE.sug, pisar); guardarLocalUni(); renderEditorUni();
     toast(n.length ? `Esquema estándar cargado: ${n.length} dato(s) en amarillo para confirmar con la placa.` : 'La alimentación ya tenía todos los datos del esquema estándar.', 4500); return; }
+  if (e.target.closest('#btn-ue-circmas')) { const arr = normCircs(UE.m); arr.push({ id: 'Q' + (arr.length + 1), carga: '', tipo: 'MCCB (caja moldeada)', polos: '3', in: '', dif: '', destino: '', destinoId: '' }); UE.m.alim.circuitos = String(Math.min(48, arr.length)); guardarLocalUni(); renderEditorUni(); setTimeout(() => { const el = $('#ue-circsel'); if (el) el.scrollIntoView({ block: 'center' }); }, 60); return; }
   const cp = e.target.closest('[data-circ-pos]'); if (cp) { normCircs(UE.m); UE.m.alim.posicion = String(+cp.dataset.circPos + 1); guardarLocalUni(); renderEditorUni(); return; }
   const c1 = e.target.closest('[data-circ-pb1]');
   if (c1) { pb1DesdeCirc(+c1.dataset.circPb1, true); guardarLocalUni(); renderEditorUni(); toast('Datos del circuito copiados al PB-1 (amarillo).', 3500); return; }
