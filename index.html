@@ -1665,7 +1665,7 @@ const CONFIG = {
 };
 
 // Versión visible al pie de la pantalla de inicio (sirve para confirmar que el teléfono tiene la última)
-const VERSION_APP = 'v59 · 30-11-2026';
+const VERSION_APP = 'v60 · 30-11-2026';
 const NIVELES = ['SNV', 'Producción', 'Acarreo', 'Hundimiento', 'UCL'];
 const NIVEL_ETQ = { SNV: 'SNV · Sub nivel ventilación', UCL: 'UCL' };
 const EMPRESA = 'GEOVITA';
@@ -4906,7 +4906,7 @@ function construirUni(m, cx = {}) {
   const hD = siUni(oD.tiene) ? 12 : 0, hT = siUni(oT.tiene) ? 21 : 0, hC = siUni(oC.tiene) ? 25 : 0, ex = hD + hT + hC, dy = dy0 + ex;
   L.rect(20, y, cajaAR - 20, 40 + dy, { dash: 1, w: 0.3 });
   L.texto(23, y + 4.6, 'ALIMENTACIÓN AGUAS ARRIBA' + (CO.n > 1 ? ` · TABLERO DE ORIGEN CON ${CO.n} CIRCUITOS` : ''), { pt: 5.8, b: 1, c: UC.GR });
-  L.texto(23, y + 9.4, recortar(origenUni(m), cajaAR - 26, 8.2, true), { pt: 8.2, b: 1 });
+  L.texto(23, y + 9.4, recortar(origenUni(m), Math.max(40, X - 46 - 23), 8.2, true), { pt: 8.2, b: 1 });
   // PB-1: dispositivo que se bloquea, con el mismo detalle que el interruptor general (PB-2)
   L.linea(X, y + 11.5, X, y + 15, { w: 0.4 });
   const ym1 = simInterruptor(L, X, y + 15);
@@ -4951,8 +4951,11 @@ function construirUni(m, cx = {}) {
       yo += hD;
     }
     if (hT) {
-      L.circ(X, yo + 5.5, 4.4, { w: 0.4 }); L.circ(X, yo + 11.5, 4.4, { w: 0.4 });
-      lineasInfo(L, X + 8, yo + 7, [[[oT.tipo || 'Transformador', oT.kva].filter(Boolean).join(' ') + ' (origen)', 1], [[oT.relacion, oT.marca].filter(Boolean).join(' · ')]], anch - 2);
+      const xt = X + 16;
+      L.linea(X, yo + 3, xt, yo + 3, { w: 0.3, dash: 1 }); L.circ(X, yo + 3, 0.6, { w: 0.3, fill: UC.N });
+      L.linea(xt, yo + 3, xt, yo + 6, { w: 0.3 }); L.circ(xt, yo + 9, 3, { w: 0.35 }); L.circ(xt, yo + 14.2, 3, { w: 0.35 }); L.linea(xt, yo + 17.2, xt, yo + 19.5, { w: 0.3 });
+      L.poli([[xt, yo + 20.6], [xt - 0.8, yo + 19], [xt + 0.8, yo + 19]], { w: 0.2, fill: UC.N });
+      lineasInfo(L, xt + 6, yo + 8, [[[oT.tipo || 'Transformador', oT.kva].filter(Boolean).join(' ') + ' (origen)', 1], [[oT.relacion, oT.marca].filter(Boolean).join(' · ')]], cajaAR - xt - 9);
       yo += hT;
     }
     if (hC) {
@@ -4966,9 +4969,9 @@ function construirUni(m, cx = {}) {
       let yt = yo + 6; lin.filter(l => l[0]).forEach(([t2, b]) => { L.texto(xc - 3, yt, recortar(t2, anchoT, b ? 5.6 : 5.2, !!b), { pt: b ? 5.6 : 5.2, b, al: 'right' }); yt += 2.8; });
       yo += hC;
     }
-    zona(20, y0o - 2, cajaAR - 20, yo - y0o + 2, 'alimdt');
-  }
-  zona(20, y, cajaAR - 20, 40 + dy0, 'alim');
+    L.linea(X, y0o - 2, X, yo, { w: 0.4 });
+    zona(20, y, cajaAR - 20, 40 + dy, 'alim'); zona(20, y0o - 2, cajaAR - 20, yo - y0o + 2, 'alimdt');
+  } else zona(20, y, cajaAR - 20, 40 + dy, 'alim');
   // Cable
   const cab = m.cable || {};
   lineasInfo(L, X + 3, y + 47 + dy, [[cab.seccion ? 'Cable: ' + cab.seccion + (cab.tipo ? ' · ' + cab.tipo : '') : ''], [[cab.largo ? 'Largo: ' + cab.largo : '', cab.canal ? cab.canal : ''].filter(Boolean).join(' · ')]], (otra ? X2 - 8 : 238) - X - 3, 6.3);
@@ -7250,18 +7253,28 @@ function subirCirc(i) {
   if (i < 1) return; const a = UE.m.alim, arr = normCircs(UE.m), pos = circuitosOrigen(UE.m).pos; [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]];
   if (pos === i) a.posicion = String(i); else if (pos === i - 1) a.posicion = String(i + 1);
 }
+// Circuito del origen que alimenta a este tablero, según el tipo del tablero (p. ej. un TEJ cuelga del circuito "Alimentador TEJ")
+const RX_DESTINO = { TDF600: /TDF.*600|600\s*V/i, TDF400: /TDF.*400|400\s*V/i, TDA: /TDA|alumbrado/i, TSM: /TSM|servicios/i, TDFYC: /TDFYC|fuerza y control/i, TEJ: /TEJ|jumbo/i,
+  TPV: /TPV|ventila/i, TPB: /TPB|bomba/i, CDD: /CDD|CCDD|centro/i, TBT: /TBT|CDD|CCDD/i, TGF: /TGF|general de fuerza/i, TDI: /TDI|instrument/i, ECI: /ECI|incendio|extintor/i, PCI: /PCI|incendio|alarma/i };
 function esquemaOrigen(key) {
-  const P = PLANTILLAS[key]; if (!P) return 0; const a = UE.m.alim, n0 = normCircs(UE.m).length;
-  const lista = P.m.salidas.map(x => ({ id: x.id, carga: x.carga, tipo: x.tipo, polos: x.polos, in: x.in, curva: x.curva || '', dif: x.dif || '', difTipo: x.difTipo || '', difDisp: x.difDisp || '', marca: x.marca || '', modelo: x.modelo || '', destino: x.desc || '', destinoId: '' }));
-  const pos = Math.max(0, lista.findIndex(x => x.carga === 'tablero'));
+  const P = PLANTILLAS[key]; if (!P) return 0; const a = UE.m.alim, dk = claveAlimStd(UE.m, UE.t) || clavePlantilla(UE.t) || '', Sd = ALIM_STD[dk] || {};
+  // Si el origen es un centro de distribución y este tablero es de 400 / 230 V, cuelga del tablero de servicios 400 V (tras T1), no de la barra de 600 V
+  const bajaT = P.m.sec && siUni(P.m.sec.tiene) && /^(400|230)/.test(String(Sd.tension || '')), B = bajaT ? P.m.sec : P.m;
+  const sal = bajaT ? P.m.sec.salidas : P.m.salidas;
+  const lista = sal.map(x => ({ id: x.id, carga: x.carga, tipo: x.tipo, polos: x.polos, in: x.in, curva: x.curva || '', dif: x.dif || '', difTipo: x.difTipo || '', difDisp: x.difDisp || '', marca: x.marca || '', modelo: x.modelo || '', destino: x.desc || '', destinoId: '' }));
+  const rx = RX_DESTINO[dk]; let pos = rx ? lista.findIndex(x => x.carga === 'tablero' && rx.test(x.destino)) : -1;
+  if (pos < 0) pos = lista.findIndex(x => x.carga === 'tablero'); if (pos < 0) pos = Math.max(0, lista.findIndex(x => x.carga !== 'reserva'));
   a.circs = lista; a.circuitos = String(lista.length); a.posicion = String(pos + 1);
   lista.forEach((c, k) => ['id', 'carga', 'tipo', 'in', 'polos', 'dif', 'destino'].forEach(f => { if (c[f]) UE.sug.add(`alim.circs.${k}.${f}`); }));
-  if (!a.tension && ((P.m.barra || {}).tension || (P.m.tablero || {}).tension)) { a.tension = (P.m.barra || {}).tension || P.m.tablero.tension; UE.sug.add('alim.tension'); }
-  [['dif', ['tiene', 'tipo', 'cod', 'clase', 'I', 'T', 'regulable', 'marca', 'modelo']], ['trafo', ['tiene', 'tipo', 'kva', 'relacion', 'marca']], ['trafoCtl', ['tiene', 'relacion', 'va', 'prot', 'marca', 'alimenta']]].forEach(([g, cs]) => {
-    const src = P.m[g]; if (!src) return; const dst = a[g] = a[g] || {};
-    cs.forEach(f => { if (src[f] != null && src[f] !== '' && (dst[f] === undefined || dst[f] === '')) { dst[f] = src[f]; UE.sug.add(`alim.${g}.${f}`); } });
-  });
-  pb1DesdeCirc(pos, false);   // el dispositivo PB-1 sale del circuito que alimenta a este tablero
+  const ten = (B.barra || {}).tension || B.tension || (P.m.barra || {}).tension || (P.m.tablero || {}).tension;
+  if (ten) { a.tension = ten; a.barraTension = ten; UE.sug.add('alim.tension'); }
+  // diferencial y transformadores del origen: se reemplazan por los del tipo elegido (no se mezclan con los del tipo anterior)
+  const dG = bajaT ? (P.m.sec.dif || {}) : (P.m.dif || {}), tG = P.m.trafo || {}, cG = bajaT ? { tiene: 'NO' } : (P.m.trafoCtl || {});
+  a.dif = Object.assign({}, dG); a.trafo = bajaT ? Object.assign({}, tG) : { tiene: 'NO' }; a.trafoCtl = Object.assign({}, cG);
+  [['dif', a.dif], ['trafo', a.trafo], ['trafoCtl', a.trafoCtl]].forEach(([g, o]) => Object.keys(o).forEach(f => { if (o[f]) UE.sug.add(`alim.${g}.${f}`); }));
+  ['tipoProt', 'marca', 'modelo', 'polos', 'calibre', 'curva', 'equipo', 'icu', 'isd', 'in'].forEach(f => { a[f] = ''; });   // PB-1: se vuelve a derivar del circuito
+  pb1DesdeCirc(pos, true);   // el dispositivo PB-1 sale del circuito que alimenta a este tablero
+  const c0 = lista[pos]; if (c0) { a.regulable = /MCCB/.test(c0.tipo || '') ? 'SI' : 'NO'; if (/MCCB/.test(c0.tipo || '') && !a.icu) a.icu = (P.m.general || {}).icu || ''; }
   return lista.length;
 }
 // ===== Origen de la alimentación: tablero o esquema ya cargado en el sistema =====
