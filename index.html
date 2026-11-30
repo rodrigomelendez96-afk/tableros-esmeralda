@@ -1654,7 +1654,7 @@ const CONFIG = {
 };
 
 // Versión visible al pie de la pantalla de inicio (sirve para confirmar que el teléfono tiene la última)
-const VERSION_APP = 'v52 · 30-11-2026';
+const VERSION_APP = 'v53 · 30-11-2026';
 const NIVELES = ['SNV', 'Producción', 'Acarreo', 'Hundimiento', 'UCL'];
 const NIVEL_ETQ = { SNV: 'SNV · Sub nivel ventilación', UCL: 'UCL' };
 const EMPRESA = 'GEOVITA';
@@ -6907,7 +6907,50 @@ function aplicarPlantilla(m, key, sug) {
   if (sug && T.sec) { sug.add('trafo.kva'); (T.sec.salidas || []).forEach((x, i) => sug.add(`sec.salidas.${i}.in`)); }
   m.salidas.forEach((x, i) => ['in', 'desc'].forEach(k => { if (sug && x[k]) sug.add(`salidas.${i}.${k}`); }));
   m.plantilla = key;
+  if (sug) alimStdAplicar(m, key, sug, false);   // alimentación aguas arriba típica del tipo (en amarillo)
   return marcados;
+}
+// ===== Esquema estándar de la ALIMENTACIÓN AGUAS ARRIBA (PB-1) por tipo de tablero =====
+// Referencia para confeccionar más rápido: dispositivo típico en el origen (se dimensiona igual que el general del tablero), su bloqueo
+// y el cable. Son valores de partida: se cargan en amarillo hasta confirmarlos con la placa del tablero de origen.
+const CABLE_POR_CALIBRE = { '32': '3x6+T mm²', '63': '3x16+1x10 mm²', '125': '3x35+1x16 mm²', '160': '3x50+1x25 mm²', '250': '3x95+1x50 mm²', '400': '3x185+1x95 mm²', '630': '3x240+1x120 mm²' };
+const ALIM_STD = {
+  TDF600: { origen: 'CDD / CCDD 600 V · salida de alimentador', tension: '600 V', tipoProt: MCCB, polos: '3', calibre: '400 A', icu: '36 kA', acc: 'Bobina MX' },
+  TDF400: { origen: 'CCDD 400 V / secundario del transformador T1 · salida de alimentador', tension: '400 V', tipoProt: MCCB, polos: '3', calibre: '250 A', icu: '25 kA', acc: 'Bobina MX' },
+  TDA:    { origen: 'Enchufe hembra 5x32 A de un TDF 400 V (se desenchufa)', tension: '400 V', tipoProt: MCB, polos: '3', calibre: '32 A', acc: '', equipo: 'Enchufe macho 5x32 A (desenchufar) / interruptor de salida en origen' },
+  CDD:    { origen: 'Subestación / alimentador 600 V · interruptor de cabecera', tension: '600 V', tipoProt: MCCB, polos: '3', calibre: '630 A', icu: '50 kA', acc: 'Bobina MX' },
+  TEJ:    { origen: 'TDF 600 V / CDD · salida de alimentador', tension: '600 V', tipoProt: MCCB, polos: '3', calibre: '250 A', icu: '36 kA', acc: 'Bobina MX' },
+  TSM:    { origen: 'TDF 400 V · salida de alimentador', tension: '400 V', tipoProt: MCB, polos: '4', calibre: '63 A', icu: '', acc: '' },
+  TDFYC:  { origen: 'CCDD 400 V · salida de alimentador', tension: '400 V', tipoProt: MCCB, polos: '3', calibre: '160 A', icu: '25 kA', acc: 'Bobina MX' },
+  TPV:    { origen: 'TDF 600 V / CDD · salida de alimentador', tension: '600 V', tipoProt: MCCB, polos: '3', calibre: '125 A', icu: '25 kA', acc: '' }
+};
+const claveAlimStd = (m, t) => { const k = m.plantilla || (typeof clavePlantilla === 'function' ? clavePlantilla(t) : ''); return ALIM_STD[k] ? k : ''; };
+function alimStdAplicar(m, key, sug, pisar) {
+  const S = ALIM_STD[key]; if (!S) return [];
+  const a = m.alim = m.alim || {}, n = [], cab = m.cable = m.cable || {};
+  const poner = (o, ruta, c, v) => { if (v == null || v === '') return; if (!pisar && o[c] !== undefined && o[c] !== '' && o[c] !== null) return; o[c] = v; if (sug) sug.add(ruta); n.push(ruta); };
+  poner(a, 'alim.tension', 'tension', S.tension);
+  poner(a, 'alim.equipo', 'equipo', S.equipo || `Interruptor de salida en el origen (${String(S.tipoProt).replace(/\s*\(.*\)/, '')} ${S.polos}P ${S.calibre})`);
+  poner(a, 'alim.tipoProt', 'tipoProt', S.tipoProt); poner(a, 'alim.polos', 'polos', S.polos); poner(a, 'alim.calibre', 'calibre', S.calibre);
+  poner(a, 'alim.regulable', 'regulable', /MCCB/.test(S.tipoProt) ? 'SI' : 'NO'); poner(a, 'alim.icu', 'icu', S.icu); poner(a, 'alim.accesorios', 'accesorios', S.acc);
+  poner(a, 'alim.tipoBloqueo', 'tipoBloqueo', TIPOS_BLOQUEO[0]);
+  poner(cab, 'cable.seccion', 'seccion', CABLE_POR_CALIBRE[String(parseInt(S.calibre, 10))]);
+  return n;
+}
+function htmlEsquemaAlim(m) {
+  const key = claveAlimStd(m, UE.t), S = ALIM_STD[key]; if (!S) return `<p class="muted ancho" style="margin:0">Este tipo de tablero no tiene un esquema estándar de alimentación: completa los datos con la placa del origen.</p>`;
+  const tp = (TIPOS.find(x => x.key === key) || {}).nombre || key, cab = CABLE_POR_CALIBRE[String(parseInt(S.calibre, 10))] || '';
+  const caja = (x, y, w, t1, t2, c) => `<rect x="${x}" y="${y}" width="${w}" height="34" rx="5" fill="${c}" stroke="#5B6470"/><text x="${x + w / 2}" y="${y + 15}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1F2328">${esc(t1)}</text><text x="${x + w / 2}" y="${y + 27}" text-anchor="middle" font-size="8.5" fill="#444">${esc(t2)}</text>`;
+  const svg = `<svg viewBox="0 0 330 46" style="width:100%;max-width:520px;display:block;margin:6px 0" role="img" aria-label="Origen, dispositivo PB-1, cable y tablero">
+    ${caja(2, 6, 84, 'ORIGEN', S.origen.split(' · ')[0].split(' / ')[0].replace(/ \(.*$/, '').slice(0, 16), '#EEF1F4')}<path d="M86 23h14" stroke="#B71C1C" stroke-width="2"/>
+    ${caja(100, 6, 82, 'PB-1', `${String(S.tipoProt).split(' ')[0]} ${S.polos}P ${S.calibre}`, '#FBE9E7')}<path d="M182 23h14" stroke="#B71C1C" stroke-width="2"/>
+    ${caja(196, 6, 62, 'CABLE', cab.replace(' mm²', '') || '—', '#EEF1F4')}<path d="M258 23h12" stroke="#B71C1C" stroke-width="2"/>
+    ${caja(270, 6, 58, 'Q0', 'TABLERO', '#E7F5EC')}</svg>`;
+  return `<div class="ancho ue-esq-alim"><label>Esquema estándar de alimentación · ${esc(tp)}</label>${svg}
+    <ul class="muted" style="margin:0 0 6px;padding-left:18px"><li>Origen típico: ${esc(S.origen)}</li><li>Dispositivo PB-1: ${esc(S.tipoProt)} · ${S.polos} polos · ${esc(S.calibre)}${S.icu ? ' · Icu ' + esc(S.icu) : ''}${S.acc ? ' · ' + esc(S.acc) : ''}</li>
+      <li>Tensión ${esc(S.tension)} · bloqueo: ${esc(TIPOS_BLOQUEO[0])}${cab ? ' · cable ' + esc(cab) : ''}</li></ul>
+    <button type="button" id="btn-ue-alimstd">⤓ Cargar esquema estándar de alimentación</button> <button type="button" id="btn-ue-alimstd2" class="sec">Reemplazar lo ya ingresado</button>
+    <p class="muted" style="margin:4px 0 0">Completa solo lo que esté vacío (el segundo botón reemplaza todo). Es una referencia de partida: queda en <span class="sug-mues">amarillo</span> hasta que lo confirmes con la placa del origen.</p></div>`;
 }
 // Modelo de un plano tipo (esquema estándar sin tablero asociado), para usar como referencia
 function modeloTipo(key) {
@@ -7210,6 +7253,7 @@ function htmlEditorUni() {
     <p class="muted ancho" style="margin:4px 0 0">${esc([m.tablero.tipo, m.tablero.nivel, m.tablero.ubic, m.tablero.tag ? 'TAG ' + m.tablero.tag : 'Sin TAG'].filter(Boolean).join(' · '))}</p></div></details>
   <details class="ue-sec" open><summary>3 · Alimentación aguas arriba (PB-1)</summary><div class="ue-g">
     ${segU('alim.tipo', 'El tablero se alimenta desde', [['tablero', 'Otro tablero GEO ELEC'], ['externa', 'CCDD, S/E u otro']], 1)}
+    ${htmlEsquemaAlim(m)}
     ${htmlOrigenUni(m)}
     ${fUni('alim.nombre', 'Nombre del origen', { req: 1, ph: 'CCDD N°3 CALLE 33 ACCESO 6', may: 1, ancho: 1 })}
     ${fUni('alim.equipo', 'Dispositivo que se bloquea (PB-1)', { req: 1, ph: 'Q-A0 Interruptor general CCDD N°3', ancho: 1 })}
@@ -7396,6 +7440,11 @@ $('#ue-form').addEventListener('change', (e) => {
 });
 $('#ue-form').addEventListener('click', (e) => {
   if (!UE) return;
+  if (e.target.closest('#btn-ue-alimstd') || e.target.closest('#btn-ue-alimstd2')) {
+    const pisar = !!e.target.closest('#btn-ue-alimstd2'), key = claveAlimStd(UE.m, UE.t);
+    if (pisar && !confirm('¿Reemplazar los datos de alimentación ya ingresados por el esquema estándar?')) return;
+    const n = alimStdAplicar(UE.m, key, UE.sug, pisar); guardarLocalUni(); renderEditorUni();
+    toast(n.length ? `Esquema estándar cargado: ${n.length} dato(s) en amarillo para confirmar con la placa.` : 'La alimentación ya tenía todos los datos del esquema estándar.', 4500); return; }
   if (e.target.closest('#btn-ue-origen-cargar')) { const n = cargarDesdeOrigen(UE.m, UE.m.alim.idTablero, false); guardarLocalUni(); renderEditorUni(); toast(n.length ? `Se completaron ${n.length} dato(s) desde el diagrama del origen (amarillo).` : 'El formulario ya tenía todos los datos del origen.', 4500); return; }
   if (e.target.closest('#btn-ue-origen-hacer')) { const id = UE.m.alim.idTablero; guardarLocalUni(); toast('Se abre el diagrama del origen con su esquema estándar. Al terminar, vuelve con "atrás" y pulsa "Cargar sus datos".', 5500); abrirEditorUni(id); return; }
   const sg = e.target.closest('[data-seg] button');
