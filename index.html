@@ -1665,7 +1665,7 @@ const CONFIG = {
 };
 
 // Versión visible al pie de la pantalla de inicio (sirve para confirmar que el teléfono tiene la última)
-const VERSION_APP = 'v58 · 30-11-2026';
+const VERSION_APP = 'v59 · 30-11-2026';
 const NIVELES = ['SNV', 'Producción', 'Acarreo', 'Hundimiento', 'UCL'];
 const NIVEL_ETQ = { SNV: 'SNV · Sub nivel ventilación', UCL: 'UCL' };
 const EMPRESA = 'GEOVITA';
@@ -4901,7 +4901,9 @@ function construirUni(m, cx = {}) {
   let y = 32;
   const cajaAR = otra ? 160 : 240;
   // Alimentación aguas arriba (con la composición de circuitos del tablero de origen, si se indicó)
-  const CO = circuitosOrigen(m), dy = CO.n > 1 ? 26 : 0;
+  const CO = circuitosOrigen(m), dy0 = CO.n > 1 ? 26 : 0;
+  const oD = a.dif || {}, oT = a.trafo || {}, oC = a.trafoCtl || {};
+  const hD = siUni(oD.tiene) ? 12 : 0, hT = siUni(oT.tiene) ? 21 : 0, hC = siUni(oC.tiene) ? 25 : 0, ex = hD + hT + hC, dy = dy0 + ex;
   L.rect(20, y, cajaAR - 20, 40 + dy, { dash: 1, w: 0.3 });
   L.texto(23, y + 4.6, 'ALIMENTACIÓN AGUAS ARRIBA' + (CO.n > 1 ? ` · TABLERO DE ORIGEN CON ${CO.n} CIRCUITOS` : ''), { pt: 5.8, b: 1, c: UC.GR });
   L.texto(23, y + 9.4, recortar(origenUni(m), cajaAR - 26, 8.2, true), { pt: 8.2, b: 1 });
@@ -4938,7 +4940,35 @@ function construirUni(m, cx = {}) {
     });
     L.linea(X, yb0 + 7.9, X, y + 60 + dy, { w: 0.4 });
   } else { L.linea(X, y + 31, X, y + 60 + dy, { w: 0.4 }); const c0 = CO.lista[0]; if (c0 && c0.dif) { L.rect(X + 1.6, y + 33.5, 2.2, 2.2, { w: 0.2, c: '#0077A8' }); L.linea(X + 1.6, y + 35.7, X + 3.8, y + 33.5, { w: 0.16, c: '#0077A8' }); L.texto(X + 5, y + 35.4, recortar(difLargo(c0), cajaAR - X - 9, 5.2, true), { pt: 5.2, b: 1, c: '#0077A8' }); } }
-  zona(20, y, cajaAR - 20, 40 + dy, 'alim');
+  // Diferencial y transformadores del tablero de ORIGEN (bajo su barra / circuito, sobre la línea que baja hacia este tablero)
+  if (ex) {
+    let yo = y + 38 + dy0; const anch = cajaAR - X - 9, y0o = yo;
+    if (hD) {
+      L.circ(X, yo + 6, 1.7, { w: 0.35, c: '#0077A8' }); L.circ(X - 13, yo + 6, 3.4, { w: 0.35, c: '#0077A8' });
+      L.linea(X - 9.6, yo + 6, X - 1.7, yo + 6, { w: 0.3, c: '#0077A8' });
+      L.texto(X - 13, yo + 7, recortar(oD.cod || '50G', 6, 4.6, true), { pt: 4.6, b: 1, al: 'center', c: '#0077A8' });
+      lineasInfo(L, X + 6, yo + 5, [[(oD.tipo || 'Protección diferencial') + ' (origen)', 1], [[oD.I ? 'I = ' + oD.I : '', oD.T ? 'T = ' + oD.T : '', oD.clase || ''].filter(Boolean).join(' · ')]], anch);
+      yo += hD;
+    }
+    if (hT) {
+      L.circ(X, yo + 5.5, 4.4, { w: 0.4 }); L.circ(X, yo + 11.5, 4.4, { w: 0.4 });
+      lineasInfo(L, X + 8, yo + 7, [[[oT.tipo || 'Transformador', oT.kva].filter(Boolean).join(' ') + ' (origen)', 1], [[oT.relacion, oT.marca].filter(Boolean).join(' · ')]], anch - 2);
+      yo += hT;
+    }
+    if (hC) {
+      const xc = X - 28;
+      L.linea(X, yo + 3, xc, yo + 3, { w: 0.3, dash: 1 }); L.circ(X, yo + 3, 0.6, { w: 0.3, fill: UC.N });
+      L.linea(xc, yo + 3, xc, yo + 5, { w: 0.3 }); L.rect(xc - 1.2, yo + 5, 2.4, 5, { w: 0.3 }); L.linea(xc, yo + 10, xc, yo + 11.5, { w: 0.3 });
+      L.circ(xc, yo + 14, 2.5, { w: 0.3 }); L.circ(xc, yo + 18, 2.5, { w: 0.3 }); L.linea(xc, yo + 20.5, xc, yo + 23, { w: 0.3 });
+      L.poli([[xc, yo + 24.2], [xc - 0.8, yo + 22.6], [xc + 0.8, yo + 22.6]], { w: 0.2, fill: UC.N });
+      const anchoT = xc - 26;
+      const lin = [['TC origen · Transf. de control', 1], [[oC.relacion, oC.va].filter(Boolean).join(' · ')], [oC.prot ? 'Protección: ' + oC.prot : '']].concat(envolver('Alimenta: ' + (oC.alimenta || 'circuito de control'), anchoT, 5.2, false, 2).map(l => [l]));
+      let yt = yo + 6; lin.filter(l => l[0]).forEach(([t2, b]) => { L.texto(xc - 3, yt, recortar(t2, anchoT, b ? 5.6 : 5.2, !!b), { pt: b ? 5.6 : 5.2, b, al: 'right' }); yt += 2.8; });
+      yo += hC;
+    }
+    zona(20, y0o - 2, cajaAR - 20, yo - y0o + 2, 'alimdt');
+  }
+  zona(20, y, cajaAR - 20, 40 + dy0, 'alim');
   // Cable
   const cab = m.cable || {};
   lineasInfo(L, X + 3, y + 47 + dy, [[cab.seccion ? 'Cable: ' + cab.seccion + (cab.tipo ? ' · ' + cab.tipo : '') : ''], [[cab.largo ? 'Largo: ' + cab.largo : '', cab.canal ? cab.canal : ''].filter(Boolean).join(' · ')]], (otra ? X2 - 8 : 238) - X - 3, 6.3);
@@ -7599,7 +7629,7 @@ $('#ue-form').addEventListener('click', (e) => {
 const modeloLimpio = () => { const m = JSON.parse(JSON.stringify(UE.m)); m._sug = [...UE.sug]; m.descRev = $('#ue-descrev').value.trim(); return m; };
 $('#ue-descrev').addEventListener('input', () => { if (UE) { UE.m.descRev = $('#ue-descrev').value.trim(); guardarLocalUni(); actualizarUni(true); } });
 // Tocar un componente del diagrama abre sus datos en el formulario
-const SEC_ZONA = { tablero: '1', alim: '2', alimdt: '2', general: '3', dif: '4', trafo: '4', trafoCtl: '4', salida: '5', sec: '5b', secsal: '5b', tp: '6', otra: '7', pb: '8' };
+const SEC_ZONA = { tablero: '1', alim: '2', alimdt: '2b', general: '3', dif: '4', trafo: '4', trafoCtl: '4', salida: '5', sec: '5b', secsal: '5b', tp: '6', otra: '7', pb: '8' };
 // Teléfono: una cosa a la vez (Datos o Plano) para que la pantalla no salte al editar
 const esMovil = () => matchMedia('(max-width: 899px)').matches;
 const altoCabecera = () => { const h = document.querySelector('header'); if (h) document.documentElement.style.setProperty('--hdr', h.offsetHeight + 'px'); };
@@ -7619,6 +7649,7 @@ vistaMovil();
 const GUIA_PASOS = {
   '1': ['¿Qué tablero es?', 'Confirma el nombre, la tensión y las fases. Normalmente ya viene completo desde la ficha del tablero.', ['tablero']],
   '2': ['¿De dónde llega la energía? (PB-1)', 'Elige el tablero o CCDD de origen y el interruptor que alimenta a este tablero: es el primer punto de bloqueo. Si el origen tiene varios circuitos, indica cuál es el de este tablero.', ['alim']],
+  '2b': ['Diferencial y transformadores del origen', 'Responde Sí o No sobre el tablero de origen: protección diferencial, transformador de potencia y transformador de control. Se dibujan en el plano, dentro del recuadro de alimentación aguas arriba.', ['alimdt']],
   '3': ['Interruptor general (PB-2)', 'Es el interruptor que corta todo el tablero. Copia los datos de su placa: marca, modelo y calibre. Si no sabes un dato, elige "Otro (escribir)".', ['general']],
   '4': ['Diferencial y transformadores', 'Responde Sí o No. Si hay protección diferencial, indica su sensibilidad y su tipo (A, AC, B…). Lo mismo con transformadores dentro del tablero.', ['dif', 'trafo', 'trafoCtl']],
   '5': ['Salidas del tablero', 'Una fila por cada interruptor de salida: qué alimenta y su corriente. Para enchufes iguales usa "Agregar varias iguales".', ['salida']],
@@ -7700,6 +7731,7 @@ function irAZonaUni(z, raiz = '#ue-form') {
   det.open = true;
   let destino = det;
   if ((k === 'salida' || k === 'secsal') && i != null) destino = det.querySelectorAll('.ue-sal')[+i] || det;
+  else if (k === 'alimdt') destino = det.querySelector('[data-seg="alim.dif.tiene"]') || det;
   else if (k === 'dif' || k === 'trafo' || k === 'trafoCtl') destino = det.querySelector(`[data-seg="${k}.tiene"]`) || det;
   destino.scrollIntoView({ behavior: esMovil() ? 'auto' : 'smooth', block: 'start' });
   destino.classList.add('ue-flash'); setTimeout(() => destino.classList.remove('ue-flash'), 1600);
