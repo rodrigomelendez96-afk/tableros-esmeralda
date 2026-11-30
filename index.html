@@ -1665,7 +1665,7 @@ const CONFIG = {
 };
 
 // Versión visible al pie de la pantalla de inicio (sirve para confirmar que el teléfono tiene la última)
-const VERSION_APP = 'v63 · 30-11-2026';
+const VERSION_APP = 'v64 · 30-11-2026';
 const NIVELES = ['SNV', 'Producción', 'Acarreo', 'Hundimiento', 'UCL'];
 const NIVEL_ETQ = { SNV: 'SNV · Sub nivel ventilación', UCL: 'UCL' };
 const EMPRESA = 'GEOVITA';
@@ -4952,17 +4952,18 @@ function construirUni(m, cx = {}) {
     const p = CO.pos, izq = p, der = CO.n - 1 - p, yb0 = y + 17 + ex;
     let sp = Math.min(23, izq ? (X - 30) / izq : 99, der ? (cajaAR - 8 - X) / der : 99); sp = Math.max(2.4, sp);
     const xs = CO.lista.map((c, k) => X + (k - p) * sp), xa = Math.min(...xs) - 4, xb = Math.max(...xs) + 4, xm = (xa + xb) / 2;
+    zona(20, y, cajaAR - 20, 40 + dy, 'alim');
     if (ex) { const yf = bandaOrigen(xm, y + 12); L.linea(xm, y + 11.5, xm, yf, { w: 0.4 }); L.linea(xm, yf, xm, yb0, { w: 0.4 }); zona(20, y + 11, cajaAR - 20, yf - y - 9, 'alimdt'); }
     else L.linea(xm, y + 11.5, xm, yb0, { w: 0.4 });
-    zona(20, y, cajaAR - 20, 40 + dy, 'alim');
     L.linea(xa, yb0, xb, yb0, { w: 1.1 });
     L.texto(Math.max(xa, 23), yb0 - 1.6, recortar('Barra ' + (a.barraTension || a.tension || ''), 60, 5.4), { pt: 5.4, c: UC.GR });
     CO.lista.forEach((c, k) => {
       const xi = xs[k], esta = k === p, w = Math.max(10, sp - 1.2), ancho = sp >= 10;
+      zona(xi - Math.max(5, w / 2), yb0, Math.max(10, w), 40, 'alimc:' + k);
       L.linea(xi, yb0, xi, yb0 + 3, { w: 0.35 }); simInterruptor(L, xi, yb0 + 3, 0.72);
       if (c.dif) { L.rect(xi + 2.4, yb0 + 6.6, 2.8, 2.8, { w: 0.22, c: '#0077A8' }); L.linea(xi + 2.4, yb0 + 9.4, xi + 5.2, yb0 + 6.6, { w: 0.18, c: '#0077A8' }); }
       if (esta) {
-        simPB(L, xi - 7, yb0 + 8.6, 6.4, 'PB-1'); L.linea(xi - 4.4, yb0 + 6.9, xi - 1.4, yb0 + 6.9, { c: UC.R, w: 0.35 }); L.poli([[xi - 0.7, yb0 + 6.9], [xi - 1.9, yb0 + 6.3], [xi - 1.9, yb0 + 7.5]], { c: UC.R, w: 0.15, fill: UC.R });
+        zona(xi - 12, yb0 + 2, 13, 13, 'pb1'); simPB(L, xi - 7, yb0 + 8.6, 6.4, 'PB-1'); L.linea(xi - 4.4, yb0 + 6.9, xi - 1.4, yb0 + 6.9, { c: UC.R, w: 0.35 }); L.poli([[xi - 0.7, yb0 + 6.9], [xi - 1.9, yb0 + 6.3], [xi - 1.9, yb0 + 7.5]], { c: UC.R, w: 0.15, fill: UC.R });
         const t1 = (c.id || 'Circuito ' + (k + 1)), t2 = [c.polos ? c.polos + 'x' : '', c.in].join('') + (c.dif ? ' ' + difCorto(c) : '');
         const wf = der ? Math.max(8, sp - 8) : Math.max(14, cajaAR - xi - 12);
         L.texto(xi + 3, yb0 + 22.6, recortar(t1, wf, 6.2, true), { pt: 6.2, b: 1 }); L.texto(xi + 3, yb0 + 25.5, recortar(t2, wf, 5.2), { pt: 5.2 });
@@ -4987,8 +4988,9 @@ function construirUni(m, cx = {}) {
     L.linea(xs[p], yb0 + 14.5, xs[p], y + 60 + dy, { w: 0.4 });
   } else { L.linea(X, y + 31, X, y + 60 + dy, { w: 0.4 }); const c0 = CO.lista[0]; if (c0 && c0.dif) { L.rect(X + 1.6, y + 33.5, 2.2, 2.2, { w: 0.2, c: '#0077A8' }); L.linea(X + 1.6, y + 35.7, X + 3.8, y + 33.5, { w: 0.16, c: '#0077A8' }); L.texto(X + 5, y + 35.4, recortar(difLargo(c0), cajaAR - X - 9, 5.2, true), { pt: 5.2, b: 1, c: '#0077A8' }); } }
   if (CO.n <= 1) {
-    if (ex) { const y0o = y + 41 + dy0, yf = bandaOrigen(X, y0o); L.linea(X, y0o - 2, X, yf, { w: 0.4 }); zona(20, y, cajaAR - 20, 40 + dy, 'alim'); zona(20, y0o - 2, cajaAR - 20, yf - y0o + 2, 'alimdt'); }
-    else zona(20, y, cajaAR - 20, 40 + dy, 'alim');
+    zona(20, y, cajaAR - 20, 40 + dy, 'alim');
+    if (ex) { const y0o = y + 41 + dy0, yf = bandaOrigen(X, y0o); L.linea(X, y0o - 2, X, yf, { w: 0.4 }); zona(20, y0o - 2, cajaAR - 20, yf - y0o + 2, 'alimdt'); }
+    zona(X - 50, y + 14, 48, 18, 'pb1');
   }
   // Cable
   const cab = m.cable || {};
@@ -5133,7 +5135,7 @@ function construirUni(m, cx = {}) {
   const yFin = Math.min(Math.max(finCaja + 8, yT + 70), 278);
   L.rect(20, yT, 220, yFin - yT, { w: 0.6 });
   if (siUni((m.tp || {}).tiene)) { simTierra(L, 228, yFin - 13, 'TP'); zona(222, yFin - 15, 16, 14, 'tp'); }
-  zona(X - 52, 32, 22, 30, 'pb'); zona(X - 52, yT + 14, 22, 24, 'pb');
+  zona(X - 50, ym2 - 9, 48, 18, 'pb2');
   const cargasUsadas = [['enchufe1', 'Enchufe hembra'], ['enchufeJ', 'Enchufe jumbo'], ['ilum', 'Iluminación'], ['motor', 'Motor / ventilador'], ['motorvdf', 'Motor con VDF'], ['motorps', 'Motor c/ partidor suave'],
     ['bomba', 'Bomba'], ['trafo', 'Transformador'], ['ups', 'UPS'], ['condensador', 'Condensadores'], ['spd', 'Supresor (SPD)'], ['medicion', 'Medición']].filter(([k]) => sal.concat(conSec ? sec.salidas || [] : []).some(o => o.carga === k || (k === 'enchufe1' && o.carga === 'enchufe3')));
   const conDif = sal.concat(conSec ? sec.salidas || [] : []).concat(CO.lista).some(o => o.dif), extra = cargasUsadas.length || conDif;
@@ -7660,7 +7662,7 @@ $('#ue-form').addEventListener('click', (e) => {
 const modeloLimpio = () => { const m = JSON.parse(JSON.stringify(UE.m)); m._sug = [...UE.sug]; m.descRev = $('#ue-descrev').value.trim(); return m; };
 $('#ue-descrev').addEventListener('input', () => { if (UE) { UE.m.descRev = $('#ue-descrev').value.trim(); guardarLocalUni(); actualizarUni(true); } });
 // Tocar un componente del diagrama abre sus datos en el formulario
-const SEC_ZONA = { tablero: '1', alim: '2', alimdt: '2b', general: '3', dif: '4', trafo: '4', trafoCtl: '4', salida: '5', sec: '5b', secsal: '5b', tp: '6', otra: '7', pb: '8' };
+const SEC_ZONA = { tablero: '1', alim: '2', alimdt: '2b', alimc: '2', pb1: '2', pb2: '3', general: '3', dif: '4', trafo: '4', trafoCtl: '4', salida: '5', sec: '5b', secsal: '5b', tp: '6', otra: '7', pb: '8' };
 // Teléfono: una cosa a la vez (Datos o Plano) para que la pantalla no salte al editar
 const esMovil = () => matchMedia('(max-width: 899px)').matches;
 const altoCabecera = () => { const h = document.querySelector('header'); if (h) document.documentElement.style.setProperty('--hdr', h.offsetHeight + 'px'); };
@@ -7679,9 +7681,9 @@ vistaMovil();
 // ===== MODO GUIADO: un paso a la vez, con explicación simple, lo que falta y el plano enfocado en esa parte =====
 const GUIA_PASOS = {
   '1': ['¿Qué tablero es?', 'Confirma el nombre, la tensión y las fases. Normalmente ya viene completo desde la ficha del tablero.', ['tablero']],
-  '2': ['¿De dónde llega la energía? (PB-1)', 'Elige el tablero o CCDD de origen y el interruptor que alimenta a este tablero: es el primer punto de bloqueo. Si el origen tiene varios circuitos, indica cuál es el de este tablero.', ['alim']],
+  '2': ['¿De dónde llega la energía? (PB-1)', 'Elige el tablero o CCDD de origen y el interruptor que alimenta a este tablero: es el primer punto de bloqueo. Si el origen tiene varios circuitos, indica cuál es el de este tablero.', ['alim', 'alimc', 'pb1']],
   '2b': ['Diferencial y transformadores del origen', 'Responde Sí o No sobre el tablero de origen: protección diferencial, transformador de potencia y transformador de control. Se dibujan en el plano, dentro del recuadro de alimentación aguas arriba.', ['alimdt']],
-  '3': ['Interruptor general (PB-2)', 'Es el interruptor que corta todo el tablero. Copia los datos de su placa: marca, modelo y calibre. Si no sabes un dato, elige "Otro (escribir)".', ['general']],
+  '3': ['Interruptor general (PB-2)', 'Es el interruptor que corta todo el tablero. Copia los datos de su placa: marca, modelo y calibre. Si no sabes un dato, elige "Otro (escribir)".', ['general', 'pb2']],
   '4': ['Diferencial y transformadores', 'Responde Sí o No. Si hay protección diferencial, indica su sensibilidad y su tipo (A, AC, B…). Lo mismo con transformadores dentro del tablero.', ['dif', 'trafo', 'trafoCtl']],
   '5': ['Salidas del tablero', 'Una fila por cada interruptor de salida: qué alimenta y su corriente. Para enchufes iguales usa "Agregar varias iguales".', ['salida']],
   '5b': ['Transformador T1 y servicios 400 V', 'Solo para centros de distribución (CDD/TBT) con transformador interno y tablero de servicios.', ['trafo', 'sec', 'secsal']],
@@ -7762,6 +7764,9 @@ function irAZonaUni(z, raiz = '#ue-form') {
   det.open = true;
   let destino = det;
   if ((k === 'salida' || k === 'secsal') && i != null) destino = det.querySelectorAll('.ue-sal')[+i] || det;
+  else if (k === 'alimc' && i != null) destino = det.querySelectorAll('.ue-sal')[+i] || det;
+  else if (k === 'pb1') destino = (det.querySelector('[data-k="alim.tipoBloqueo"]') || det.querySelector('[data-k="alim.equipo"]') || det).closest('.ue-f') || det;
+  else if (k === 'pb2') destino = (det.querySelector('[data-k="general.tipoBloqueo"]') || det.querySelector('[data-k="general.equipo"]') || det).closest('.ue-f') || det;
   else if (k === 'alimdt') destino = det.querySelector('[data-seg="alim.dif.tiene"]') || det;
   else if (k === 'dif' || k === 'trafo' || k === 'trafoCtl') destino = det.querySelector(`[data-seg="${k}.tiene"]`) || det;
   destino.scrollIntoView({ behavior: esMovil() ? 'auto' : 'smooth', block: 'start' });
