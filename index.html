@@ -1665,7 +1665,7 @@ const CONFIG = {
 };
 
 // Versión visible al pie de la pantalla de inicio (sirve para confirmar que el teléfono tiene la última)
-const VERSION_APP = 'v64 · 30-11-2026';
+const VERSION_APP = 'v66 · 30-11-2026';
 const NIVELES = ['SNV', 'Producción', 'Acarreo', 'Hundimiento', 'UCL'];
 const NIVEL_ETQ = { SNV: 'SNV · Sub nivel ventilación', UCL: 'UCL' };
 const EMPRESA = 'GEOVITA';
@@ -4573,22 +4573,23 @@ function anchoTexto(s, pt, b) {
   }
   return s.length * pt * PT_MM * (b ? 0.58 : 0.52);
 }
+// Ajuste automático de textos al recuadro del plano: NUNCA se abrevia ni se corta con "…". Si el texto no cabe, se reduce la letra
+// (recortar) o se parte en líneas y, de ser necesario, también se reduce la letra (envolver). Lienzo.texto aplica la reducción.
 function recortar(s, max, pt, b) {
   s = String(s ?? '').replace(/\s+/g, ' ').trim();
   if (anchoTexto(s, pt, b) <= max) return s;
-  while (s.length > 1 && anchoTexto(s + '…', pt, b) > max) s = s.slice(0, -1);
-  return s.trimEnd() + '…';
+  const o = new String(s); o._fit = { max, pt, b: !!b }; return o;
 }
 function envolver(s, max, pt, b, maxLin = 3) {
-  const pal = String(s ?? '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean), lin = [];
-  let act = '';
-  for (const p of pal) {
-    const prueba = act ? act + ' ' + p : p;
-    if (anchoTexto(prueba, pt, b) <= max || !act) act = prueba; else { lin.push(act); act = p; }
-  }
-  if (act) lin.push(act);
-  if (lin.length > maxLin) { const r = lin.slice(0, maxLin); r[maxLin - 1] = recortar(r[maxLin - 1] + ' ' + lin.slice(maxLin).join(' '), max, pt, b); return r.map(l => recortar(l, max, pt, b)); }
-  return lin.map(l => recortar(l, max, pt, b));
+  const pal = String(s ?? '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  const partir = (ptx) => {
+    const lin = []; let act = '';
+    for (const p of pal) { const prueba = act ? act + ' ' + p : p; if (anchoTexto(prueba, ptx, b) <= max || !act) act = prueba; else { lin.push(act); act = p; } }
+    if (act) lin.push(act); return lin;
+  };
+  let esc = 1, lin = partir(pt);
+  while (lin.length > maxLin && esc > 0.5) { esc = Math.round((esc - 0.05) * 100) / 100; lin = partir(pt * esc); }   // letra más chica hasta que quepa en las líneas disponibles
+  return lin.map(l => { const o = new String(l); if (esc < 1) o._esc = esc; if (anchoTexto(l, pt * esc, b) > max) o._fit = { max, pt: pt * esc, b: !!b }; return o; });
 }
 // Caracteres que no existen en las fuentes estándar del PDF
 const textoSeguro = (s) => String(s ?? '').replace(/[→⇒]/g, '›').replace(/[≥]/g, '>=').replace(/[≤]/g, '<=').replace(/[Ωω]/g, 'ohm').replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
@@ -4602,7 +4603,14 @@ Lienzo.prototype = {
   circ(cx, cy, r, e = {}) { return this.op(Object.assign({ t: 'c', cx, cy, r }, e)); },
   arco(cx, cy, r, a0, a1, e = {}) { return this.op(Object.assign({ t: 'a', cx, cy, r, a0, a1 }, e)); },   // grados, sentido horario en pantalla
   poli(pts, e = {}) { return this.op(Object.assign({ t: 'p', pts }, e)); },
-  texto(x, y, s, e = {}) { return this.op(Object.assign({ t: 't', x, y, s: textoSeguro(s), pt: 7 }, e)); },
+  texto(x, y, s, e = {}) {
+    let pt = e.pt || 7;   // ajuste automático: si el texto no cabe en su recuadro, se reduce la letra (nunca se abrevia)
+    if (s && typeof s === 'object') {
+      if (s._esc) pt *= s._esc;
+      if (s._fit) { const w = anchoTexto(String(s), pt, e.b || s._fit.b); if (w > s._fit.max) pt = Math.max(1.4, pt * s._fit.max / w * 0.98); }
+    }
+    return this.op(Object.assign({ t: 't', x, y, s: textoSeguro(String(s ?? '')), pt: 7 }, e, { pt }));
+  },
   img(x, y, w, h) { return this.op({ t: 'i', x, y, w, h }); },
   firma(x, y, w, h, src) { return src ? this.op({ t: 'f', x, y, w, h, src }) : this; },
   raster(x, y, w, h, src) { return this.op({ t: 'g', x, y, w, h, src }); }
@@ -4825,6 +4833,13 @@ function circuitosOrigen(m) {
   return { n, pos, lista: Array.from({ length: n }, (_, k) => Object.assign({ id: '', destino: '', in: '', dif: '', difTipo: '', difDisp: '' }, (a.circs || {})[k] || {}, { reserva: /RESERVA/i.test(((a.circs || {})[k] || {}).destino || '') })) };
 }
 function origenUni(m) { const a = m.alim || {}; return [a.nombre, a.tension].filter(Boolean).join(' · ') || 'Origen sin definir'; }
+// Zona del formulario donde se edita cada punto de bloqueo (para el botón "Editar" de la lista)
+function zonaDePB(b) {
+  if (b.rol === 'Alimentación aguas arriba') return 'pb1'; if (b.rol === 'Interruptor general') return 'pb2';
+  if (b.rol === 'Alimentación transformador T1') return 'sec'; if (b.rol === 'Otra fuente de energía') return 'otra';
+  if (b.ref) { const [k, i] = b.ref.split(':'); return (k === 'secsal' ? 'secsal:' : 'salida:') + i; }
+  return '';
+}
 function bloqueosUni(m) {
   const a = m.alim || {}, gnl = m.general || {}, of = m.otraFuente || {}, b = [];
   const co = circuitosOrigen(m);
@@ -5664,8 +5679,9 @@ function construirPlano(hoja, base, m, cx = {}) {
   { const x = 129, w = 60; let yy = y0;
     const bloque = (tit, texto, max) => {
       L.rect(x, yy, w, 5.4, { fill: UC.OSC, sinBorde: 1 }); L.texto(x + 1.6, yy + 3.8, tit, { pt: 6.2, b: 1, c: '#FFFFFF' }); yy += 5.4;
-      const ls_ = String(texto || '—').split('\n').flatMap(l => envolver(l, w - 2.5, 4.6, false, 4)).slice(0, max);
-      ls_.forEach((l, i) => L.texto(x + 1.2, yy + 2.8 + i * 2.6, l, { pt: 4.6 })); yy += Math.max(1, ls_.length) * 2.6 + 1.4;
+      let esc = 1, ls_ = [];   // se reduce la letra hasta que todo el texto quepa en el recuadro (no se corta)
+      for (; esc >= 0.5; esc = Math.round((esc - 0.05) * 100) / 100) { ls_ = String(texto || '—').split('\n').flatMap(l => envolver(l, w - 2.5, 4.6 * esc, false, 99)); if (ls_.length * esc <= max + 0.01 || esc <= 0.5) break; }
+      ls_.forEach((l, i) => L.texto(x + 1.2, yy + (2.8 + i * 2.6) * Math.max(esc, 0.75), l, { pt: 4.6 * esc })); yy += Math.max(1, ls_.length) * 2.6 * Math.max(esc, 0.75) + 1.4;
     };
     const y1 = y0; bloque('NOTAS', C.notas, 9); bloque('REFERENCIAS', C.referencias, Math.max(1, Math.floor((283 - yy - 6.8) / 2.6)));
     L.rect(x, y1, w, Math.min(283, yy) - y1, { w: 0.3 }); }
@@ -6466,7 +6482,7 @@ function renderEsqPE() {
 }
 function irAZonaPE(z) {
   if (!PE || !PE.m.uni) return;
-  if (z.startsWith('pb')) { $('#pe-pbs').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (z === 'pb' || z.startsWith('pb:')) { $('#pe-pbs').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (esMovil()) vistaMovil('datos');
   if (irAZonaUni(z, '#pe-esq-form')) toast('Datos del componente abiertos en "Esquema del tablero".', 2200);
 }
@@ -7568,7 +7584,7 @@ function actualizarUni(soloPrev) {
     $('#btn-ue-emitir').disabled = v.err.length > 0;
     const pb = bloqueosUni(m);
     const box = $('#ue-pb-lista');
-    if (box) box.innerHTML = `<div class="pbbox"><b class="pbt">Puntos de bloqueo del diagrama</b><ol>${pb.map(b => `<li><b>${b.id}</b> ${esc(b.equipo || '(sin definir)')} — ${esc(b.ubicacion || '(sin definir)')}<br><small>${esc(b.tipo)} · ${esc(b.rol)}</small></li>`).join('')}</ol></div>`;
+    if (box) box.innerHTML = `<div class="pbbox"><b class="pbt">Puntos de bloqueo del diagrama</b><ol>${pb.map(b => { const z = zonaDePB(b); return `<li><b>${b.id}</b> ${esc(b.equipo || '(sin definir)')} — ${esc(b.ubicacion || '(sin definir)')}<br><small>${esc(b.tipo)} · ${esc(b.rol)}</small>${z ? ` <button type="button" class="sec" data-pb-ir="${esc(z)}" style="padding:2px 10px;margin-left:6px">✎ Editar</button>` : ''}</li>`; }).join('')}</ol></div>`;
   }
   clearTimeout(ueTimer);
   ueTimer = setTimeout(() => {
@@ -7689,7 +7705,7 @@ const GUIA_PASOS = {
   '5b': ['Transformador T1 y servicios 400 V', 'Solo para centros de distribución (CDD/TBT) con transformador interno y tablero de servicios.', ['trafo', 'sec', 'secsal']],
   '6': ['Puesta a tierra', 'Indica dónde se conecta la tierra del tablero (malla, barra del CCDD…).', ['tp']],
   '7': ['Otras fuentes de energía (PB-3)', 'Grupo generador, UPS, baterías o respaldo desde otro tablero. Si no hay, responde No.', ['otra']],
-  '8': ['Puntos de bloqueo', 'Se arman solos con los pasos anteriores. Revisa que el orden sea el correcto y agrega los que falten.', ['pb']],
+  '8': ['Puntos de bloqueo', 'Se arman solos con los pasos anteriores. Revisa que el orden sea el correcto y agrega los que falten.', ['pb1', 'pb2']],
   '9': ['Observaciones', 'Cualquier aclaración útil para quien use el diagrama en terreno.', []],
   '10': ['Firmas y envío', 'Revisa la "Revisión de seguridad" (abajo) y firma para enviar a aprobación.', []]
 };
@@ -7765,8 +7781,8 @@ function irAZonaUni(z, raiz = '#ue-form') {
   let destino = det;
   if ((k === 'salida' || k === 'secsal') && i != null) destino = det.querySelectorAll('.ue-sal')[+i] || det;
   else if (k === 'alimc' && i != null) destino = det.querySelectorAll('.ue-sal')[+i] || det;
-  else if (k === 'pb1') destino = (det.querySelector('[data-k="alim.tipoBloqueo"]') || det.querySelector('[data-k="alim.equipo"]') || det).closest('.ue-f') || det;
-  else if (k === 'pb2') destino = (det.querySelector('[data-k="general.tipoBloqueo"]') || det.querySelector('[data-k="general.equipo"]') || det).closest('.ue-f') || det;
+  else if (k === 'pb1') destino = (det.querySelector('[data-k="alim.equipo"]') || det.querySelector('[data-k="alim.tipoBloqueo"]') || det).closest('.ue-f') || det;
+  else if (k === 'pb2') destino = (det.querySelector('[data-k="general.equipo"]') || det.querySelector('[data-k="general.tipoBloqueo"]') || det).closest('.ue-f') || det;
   else if (k === 'alimdt') destino = det.querySelector('[data-seg="alim.dif.tiene"]') || det;
   else if (k === 'dif' || k === 'trafo' || k === 'trafoCtl') destino = det.querySelector(`[data-seg="${k}.tiene"]`) || det;
   destino.scrollIntoView({ behavior: esMovil() ? 'auto' : 'smooth', block: 'start' });
@@ -7831,6 +7847,10 @@ lzU.addEventListener('pointermove', (e) => {
 });
 const finPtrU = (e) => { UEV.ptrs.delete(e.pointerId); if (!UEV.ptrs.size) lzU.classList.remove('arrastra'); UEV.dist = null; };
 lzU.addEventListener('pointerup', finPtrU); lzU.addEventListener('pointercancel', finPtrU);
+$('#ue-form').addEventListener('click', (ev) => {
+  const bt = ev.target.closest('[data-pb-ir]'); if (!bt || !UE) return;
+  irAZonaUni(bt.dataset.pbIr);
+});
 $('#ue-prev').addEventListener('click', (ev) => {
   if (!UE || UEV.mov > 6) return;
   const zn = ev.target.closest && ev.target.closest('[data-zona]');
